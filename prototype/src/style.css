@@ -1,0 +1,49 @@
+#map { position: absolute; inset: 0; }
+section {
+  position: absolute; top: 16px; left: 16px; width: min(260px, 100vw - 118px);
+  padding: 20px; background: #fffef8; color: #172f2b; border-radius: 18px;
+  font: 14px system-ui, sans-serif; box-shadow: 0 6px 28px #10251f26;
+}
+strong { color: #04785d; text-transform: uppercase; letter-spacing: .15em; font-size: 12px; }
+h1 { margin: 8px 0 0; font-size: 24px; letter-spacing: -.04em; }
+p { margin: 6px 0 16px; color: #465956; }
+button {
+  width: 100%; border: none; border-radius: 10px; padding: 12px;
+  font: inherit; font-weight: 650; background: #075c49; color: white; cursor: pointer;
+}
+button:hover { background: #084637; }
+.maplibregl-ctrl-bottom-right { max-width: 100%; }
+.dev { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; }
+.dev input { accent-color: #075c49; vertical-align: middle; }
+.dev button { width: auto; padding: 8px; background: #f9e7df; color: #903911; }
+.dev button:disabled { opacity: .5; cursor: default; }
+#map { isolation: isolate; }
+.player, .accuracy, .player::after {
+  border-radius: 50%; pointer-events: none; box-sizing: border-box;
+}
+.player {
+  z-index: 2; width: 20px; height: 20px; background: #00e5ff;
+  border: 3px solid white; box-shadow: 0 0 0 2px #004c70, 0 2px 8px #0008;
+}
+.accuracy, .player::after {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+}
+.accuracy { background: #00ceff22; border: 1.5px solid #00dafa; }
+.player::after { content: ''; width: 20px; height: 20px; animation: pulse 1.8s infinite; }
+@keyframes pulse { from { box-shadow: 0 0 0 0 #00efffc9; } to { box-shadow: 0 0 0 16px #00efff00; } }
+@media (prefers-reduced-motion: reduce) { .player::after { animation: none; } }
+.mode { margin-top: 8px; font-weight: 600; }
+.recentre { margin-bottom: 6px; background: #e2efea; color: #075c49; }
+.recentre:hover { background: #c8e4da; }
+.recentre:disabled { opacity: .55; cursor: default; }
+[role=alert] { color: #9d3410; }
+.player span { display: none; }
+.player.approximate { background: transparent; border-color: #00efff; }
+.approximate .accuracy { border-style: dashed; }
+.approximate span {
+  display: block; position: absolute; top: 26px; left: 50%; transform: translateX(-50%);
+  background: #153439; color: white; padding: 4px 8px; white-space: nowrap;
+  font: 600 12px system-ui; border-radius: 6px;
+}
+section { max-height: calc(100dvh - 110px); overflow-y: auto; }
+.dev select { padding: 6px; font: inherit; }
