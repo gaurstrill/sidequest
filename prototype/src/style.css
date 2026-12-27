@@ -1,0 +1,19 @@
+#map { position: absolute; inset: 0; }
+section {
+  position: absolute; top: 16px; left: 16px; width: min(260px, 100vw - 118px);
+  padding: 20px; background: #fffef8; color: #172f2b; border-radius: 18px;
+  font: 14px system-ui, sans-serif; box-shadow: 0 6px 28px #10251f26;
+}
+strong { color: #04785d; text-transform: uppercase; letter-spacing: .15em; font-size: 12px; }
+h1 { margin: 8px 0 0; font-size: 24px; letter-spacing: -.04em; }
+p { margin: 6px 0 16px; color: #465956; }
+button {
+  width: 100%; border: none; border-radius: 10px; padding: 12px;
+  font: inherit; font-weight: 650; background: #075c49; color: white; cursor: pointer;
+}
+button:hover { background: #084637; }
+.maplibregl-ctrl-bottom-right { max-width: 100%; }
+.dev { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; }
+.dev input { accent-color: #075c49; vertical-align: middle; }
+.dev button { width: auto; padding: 8px; background: #f9e7df; color: #903911; }
+.dev button:disabled { opacity: .5; cursor: default; }
