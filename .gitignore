@@ -1,0 +1,27 @@
+# Node dependencies, logs and build output
+node_modules/
+.npm/
+*.log
+coverage/
+dist/
+build/
+*.tsbuildinfo
+
+# Expo and Metro
+.expo/
+.expo-shared/
+web-build/
+expo-env.d.ts
+.metro-health-check*
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Environment files
+.env
+.env.*
+.envrc
+*.env
