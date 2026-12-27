@@ -11,8 +11,3 @@ export function cell(longitude: number, latitude: number) {
 export function corner(x: number, y: number): [number, number] {
   return [x / width * 360 - 180, Math.atan(Math.sinh(Math.PI * (1 - 2 * y / width))) * 180 / Math.PI]
 }
-
-export function reading(lon: number, lat: number, accuracy: number) {
-  if (!(Math.abs(lon) <= 180 && Math.abs(lat) <= 90 && accuracy >= 0 && accuracy <= 50)) return null
-  return cell(lon, lat).join('/')
-}

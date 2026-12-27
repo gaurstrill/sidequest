@@ -14,7 +14,7 @@ export function attachFog(map: Map, unlocked: Set<string>) {
     canvas.width = Math.round(w * scale)
     canvas.height = Math.round(h * scale)
     ctx.scale(scale, scale)
-    ctx.fillStyle = 'rgba(101,110,120,.68)'
+    ctx.fillStyle = 'rgba(35,39,44,.75)'
     ctx.fillRect(0, 0, w, h)
     const start = map.unproject([0, 0])
     const [x, y] = cell(start.lng, start.lat)
@@ -22,7 +22,7 @@ export function attachFog(map: Map, unlocked: Set<string>) {
     const size = map.project(corner(x + 1, y)).x - origin.x
     if (size <= 0) return
     if (size >= 12) {
-      ctx.strokeStyle = 'rgba(255,255,255,.26)'
+      ctx.strokeStyle = 'rgba(255,255,255,.14)'
       ctx.beginPath()
       for (let i = origin.x; i < w; i += size) {
         ctx.moveTo(i, 0)
@@ -41,7 +41,6 @@ export function attachFog(map: Map, unlocked: Set<string>) {
   }
   map.on('move', paint)
   map.on('resize', paint)
-  map.on('load', paint)
   paint()
   return paint
 }

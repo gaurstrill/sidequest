@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "strict": true, "target": "ES2022", "module": "ESNext",
+    "allowImportingTsExtensions": true, "strict": true, "target": "ES2022", "module": "ESNext",
     "moduleResolution": "bundler", "jsx": "react-jsx",
     "skipLibCheck": true, "types": ["vite/client"]
   },
