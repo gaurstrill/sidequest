@@ -1,6 +1,10 @@
 import { Marker, MercatorCoordinate, type Map } from 'maplibre-gl'
 
-export function createPlayer(map: Map) {
+import { distance, type Point } from '../../core/cells'
+import { movement } from '../../core/grid.config'
+import type { Location } from './fog'
+
+export function createPlayer(map: Map, locate: (value?: Location) => void) {
   const dot = document.createElement('div')
   dot.className = 'player'
   dot.setAttribute('aria-label', 'Player location')
@@ -13,6 +17,7 @@ export function createPlayer(map: Map) {
   let point: [number, number] | undefined
   let metres = 0
   let following = true
+  let frame = 0
 
   function fitZoom() {
     if (!point || !metres) return 16
@@ -32,21 +37,34 @@ export function createPlayer(map: Map) {
       dot.classList.toggle('approximate', approximate)
       dot.setAttribute('aria-label', approximate ? label.textContent : 'Player location')
       const first = !point
-      point = next
+      cancelAnimationFrame(frame)
+      const from = point ?? next
+      const duration = first || distance(from,next) > movement.snapMetres ? 0 : movement.glideMs
+      const start = performance.now()
       metres = accuracy
-      marker.setLngLat(next)
-      if (first) {
-        marker.addTo(map)
-        following = true
-        map.jumpTo({ center: next, zoom: fitZoom() })
-      } else if (following) map.jumpTo({ center: next })
-      resize()
+      function draw(now: number) {
+        const t = duration ? Math.min(1, Math.max(0, (now - start) / duration)) : 1
+        const dx = ((next[0] - from[0] + 540) % 360) - 180
+        point = t === 1 ? next : [((from[0] + dx*t + 540) % 360) - 180, from[1] + (next[1]-from[1])*t]
+        marker.setLngLat(point)
+        if (first) {
+          marker.addTo(map)
+          following = true
+          map.jumpTo({ center: point, zoom: fitZoom() })
+        } else if (following) map.jumpTo({ center: point })
+        resize()
+        locate({ point, accuracy })
+        if (t < 1) frame = requestAnimationFrame(draw)
+      }
+      draw(start)
     },
     recentre() {
       following = true
       if (point) map.jumpTo({ center: point, zoom: fitZoom() })
     },
     remove() {
+      cancelAnimationFrame(frame)
+      locate()
       drag.unsubscribe()
       zoom.unsubscribe()
       marker.remove()

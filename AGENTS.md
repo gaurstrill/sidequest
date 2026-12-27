@@ -7,3 +7,6 @@
 - Never commit secrets, `.env` files, or real location history. Use made-up coordinates in tests.
 - Work on one feature per branch. Run the tests and build before finishing.
 - Ask before adding a dependency or going beyond the assigned task.
+- Install dependencies with `npm ci --prefix core` and `npm ci --prefix prototype`. Run tests and builds from `/prototype`.
+- Keep all H3 calls in `/core/cells.ts` and resolution in `/core/grid.config.ts`. Persist only sorted, unique explored IDs and aggregate progress. Never persist coordinates, routes, visit order or timestamps.
+- Keep visibility separate from exploration. Only qualifying hexes earn XP or mission credit. Render fog with a map-anchored canvas source below roads and labels.

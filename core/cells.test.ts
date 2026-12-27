@@ -1,15 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cell, corner, width } from './cells.ts'
+import { boundary, cell, neighbours, validHex } from './cells.ts'
+import { decode, encode, explorationXP } from './progress.ts'
 
-test('zoom 18 XYZ boundaries and travel across a cell edge', () => {
-  assert.deepEqual(cell(0, 0), [131072, 131072])
-  assert.deepEqual(cell(-0.0001, 0.0001), [131071, 131071])
-  assert.deepEqual(cell(180, -90), [262143, 262143])
-  assert.deepEqual(cell(-180, 90), [0, 0])
-  assert.deepEqual(cell(360 / width, 0), [131073, 131072])
+test('H3 neighbours and boundary at the configured resolution', () => {
+  const id = cell(0, 0)
+  assert.ok(validHex(id))
+  assert.equal(boundary(id).length, 6)
+  assert.equal(neighbours(id, 1).length, 7)
+  assert.ok(!validHex('131072/131072'))
 })
-test('cell centres round trip through Web Mercator', () => {
-  for (const i of [0, 12345, 220000, width - 1])
-    assert.deepEqual(cell(...corner(i + .5, i + .5)), [i, i])
+
+test('only sorted unique hexes and default progress survive reload', () => {
+  const a = cell(0, 0), b = cell(1, 1)
+  const raw = encode([b,a,b])
+  assert.equal(raw, encode([a,b]))
+  assert.deepEqual(JSON.parse(raw), { hexes: [a,b].sort(), level: 1, badges: [], missions: [] })
+  assert.equal(explorationXP(decode(raw).size), explorationXP(2))
+  assert.equal(decode('["131072/131072"]').size, 0)
 })

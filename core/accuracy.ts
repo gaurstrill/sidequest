@@ -27,7 +27,7 @@ export function evaluate(state: Tracking, lon: number, lat: number, time: number
     return { ...denied, rule }
 
   next.last = { time, precise: rule.position === 'precise' }
-  const id = cell(lon, lat).join('/')
+  const id = cell(lon, lat)
   let eligible = rule.unlock === 'immediate'
   if (rule.unlock === 'confirmed') {
     const prev = state.streak
