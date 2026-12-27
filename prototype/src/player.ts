@@ -4,7 +4,7 @@ import { distance, type Point } from '../../core/cells'
 import { movement } from '../../core/grid.config'
 import type { Location } from './fog'
 
-export function createPlayer(map: Map, locate: (value?: Location) => void) {
+export function createPlayer(map: Map, locate: (value?: Location) => void, previewing: () => boolean) {
   const dot = document.createElement('div')
   dot.className = 'player'
   dot.setAttribute('aria-label', 'Player location')
@@ -51,7 +51,7 @@ export function createPlayer(map: Map, locate: (value?: Location) => void) {
           marker.addTo(map)
           following = true
           map.jumpTo({ center: point, zoom: fitZoom() })
-        } else if (following) map.jumpTo({ center: point })
+        } else if (following && !previewing()) map.jumpTo({ center: point })
         resize()
         locate({ point, accuracy })
         if (t < 1) frame = requestAnimationFrame(draw)

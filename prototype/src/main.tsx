@@ -10,6 +10,7 @@ import { explore, type Fix } from '../../core/exploration'
 import { attachFog, type Location } from './fog'
 
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
+import { Navigation } from './Navigation'
 import { createPlayer } from './player'
 
 // Bundle the module worker explicitly so it survives Vite dependency optimisation.
@@ -56,6 +57,7 @@ function App() {
   const tracking = useRef<Tracking>({})
   const [mapStatus, setMapStatus] = useState('Loading map…')
   const [mapError, setMapError] = useState('')
+  const planning = useRef(false)
   const player = useRef<ReturnType<typeof createPlayer> | null>(null)
   type Scene = { map: Map, fog?: ReturnType<typeof attachFog>, location?: Location }
   const scene = useRef<Scene | null>(null)
@@ -66,7 +68,7 @@ function App() {
       map = new Map({
       container: container.current!,
       style: 'https://tiles.openfreemap.org/styles/liberty',
-      center: [77.21, 28.63], zoom: 15, minZoom: 11, maxZoom: 20,
+      center: [77.21, 28.63], zoom: 15, minZoom: 2, maxZoom: 20,
       renderWorldCopies: false, maxPitch: 0,
       attributionControl: false,
       })
@@ -114,7 +116,7 @@ function App() {
     const marker = createPlayer(map, location => {
       view.location = location
       view.fog?.locate(location)
-    })
+    }, () => planning.current)
     player.current = marker
 
     const fail = (message: string) => {
@@ -175,11 +177,12 @@ function App() {
         timer = undefined
       }
       const keys = (event: KeyboardEvent) => {
-        if (event.target instanceof HTMLSelectElement || event.altKey || event.metaKey || event.ctrlKey || !event.key.startsWith('Arrow')) return
+        if (planning.current || event.target instanceof HTMLSelectElement || event.altKey || event.metaKey || event.ctrlKey || !event.key.startsWith('Arrow')) return
         event.preventDefault()
         if (event.repeat) return
         stop()
         const advance = () => {
+          if (planning.current) return stop()
           const p = map.project(target)
           const step = speed.current / 3.6 * MercatorCoordinate.fromLngLat(target).meterInMercatorCoordinateUnits() * 512 * 2 ** map.getZoom()
           if (event.key === 'ArrowUp') p.y -= step
@@ -195,7 +198,7 @@ function App() {
       window.addEventListener('keyup', stop)
       window.addEventListener('blur', stop)
       window.addEventListener('keydown', keys)
-      const clicks = map.on('click', ({ lngLat }) => send(lngLat.lng, lngLat.lat))
+      const clicks = map.on('click', ({ lngLat }) => { if (!planning.current) send(lngLat.lng, lngLat.lat) })
       map.getCanvas().style.cursor = 'crosshair'
       return () => {
         sample.current = null
@@ -235,6 +238,7 @@ function App() {
 
   return <main>
     <div id="map" ref={container} aria-label="Exploration map" />
+    <Navigation scene={scene} planning={planning} ready={hasFix && !mapStatus && !mapError}/>
     <section>
       <strong>Sidequest</strong>
       <h1>Hexes explored: {count}</h1>

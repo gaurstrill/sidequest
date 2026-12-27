@@ -1,6 +1,8 @@
+import { orsProxy } from './orsProxy.ts'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  server: { host: 'localhost', fs: { allow: ['.', '../core'] } },
+  plugins: [orsProxy()],
+  server: { cors: false, host: 'localhost', fs: { allow: ['.', '../core'] } },
   preview: { host: 'localhost' },
 })
