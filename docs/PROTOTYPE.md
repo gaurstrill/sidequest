@@ -4,10 +4,10 @@ The web prototype lives in `/prototype`. Section numbers refer to [the vision](V
 
 ## In scope
 
-- **Fog map** — Show a real map with locked areas in grey. Unlock cells when the user physically visits them.
-- **Personal missions** — Users create missions only for themselves. They can visit a place, unlock a specified number of new cells, or manually check off a task. Deadlines are optional.
+- **Fog map** — Show a real map with locked areas in grey. Permanently clear resolution-10 H3 hexes on qualifying visits.
+- **Personal missions** — Users create missions only for themselves. They can visit a place, unlock a specified number of new hexes, or manually check off a task. Deadlines are optional.
 - **Progression** — Award Exploration XP for discovering new locations and Respect Points for completing missions. Include levels and five badges.
-- **Profile** — Show a local profile screen.
+- **Profile** — Show the explored hex count and XP locally. Delete my data resets all progress together.
 
 ## Out of scope
 

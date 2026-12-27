@@ -5,7 +5,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import './style.css'
 import { evaluate, type Tracking } from '../../core/accuracy'
 import { confirmation } from '../../core/accuracy.config'
-import { width } from '../../core/cells'
+import { decode, encode, progressKey as key, explorationXP } from '../../core/progress'
 import { attachFog } from './fog'
 
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
@@ -14,15 +14,15 @@ import { createPlayer } from './player'
 // Bundle the module worker explicitly so it survives Vite dependency optimisation.
 setWorkerUrl(workerUrl)
 
-const key = 'sidequest.cells.z18.v1'
 function loadCells(): Set<string> {
   try {
-    const data: unknown = JSON.parse(localStorage.getItem(key) ?? '[]')
-    if (Array.isArray(data)) return new Set(data.filter(id =>
-      typeof id === 'string' && /^\d+\/\d+$/.test(id) &&
-      id.split('/').every(n => Number(n) < width)))
-  } catch { /* Storage may be disabled. Keep this session playable. */ }
-  return new Set()
+    const raw = localStorage.getItem(key)
+    if (raw === null) {
+      localStorage.removeItem('sidequest.cells.z18.v1')
+      localStorage.setItem(key, encode([]))
+    }
+    return decode(raw)
+  } catch { return new Set() }
 }
 
 const unavailable = "Your device can't provide a location right now."
@@ -42,7 +42,7 @@ function App() {
   const [count, setCount] = useState(cells.size)
   const [active, setActive] = useState(false)
   const [simulate, setSimulate] = useState(false)
-  const [status, setStatus] = useState('Visit grey cells to reveal the map.')
+  const [status, setStatus] = useState('Visit grey hexes to reveal the map.')
   const [saved, setSaved] = useState(true)
   const [hasFix, setHasFix] = useState(false)
   const [quality, setQuality] = useState('Accuracy pending')
@@ -131,7 +131,7 @@ function App() {
       } else if (rule.position === 'provisional') {
         setStatus(`Approximate location (±${metres} m). Areas won't unlock until accuracy improves. Try moving outdoors or using a phone.`)
       } else if (state.streak && !id) {
-        setStatus(`Approximate location · Confirming cell ${state.streak.count}/${confirmation.count}`)
+        setStatus(`Approximate location · Confirming hex ${state.streak.count}/${confirmation.count}`)
       } else {
         setStatus(simulate ? 'Tap the map or use arrow keys to move.' : 'Exploring')
       }
@@ -143,7 +143,7 @@ function App() {
       view.paint()
       setCount(cells.size)
       try {
-        localStorage.setItem(key, JSON.stringify([...cells]))
+        localStorage.setItem(key, encode(cells))
         setSaved(true)
       } catch { setSaved(false) }
     }
@@ -161,7 +161,7 @@ function App() {
         if (event.target instanceof HTMLSelectElement || event.altKey || event.metaKey || event.ctrlKey || !event.key.startsWith('Arrow')) return
         event.preventDefault()
         const p = map.project(target)
-        const step = 512 * 2 ** (map.getZoom() - 18)
+        const step = 100
         if (event.key === 'ArrowUp') p.y -= step
         if (event.key === 'ArrowDown') p.y += step
         if (event.key === 'ArrowRight') p.x += step
@@ -210,7 +210,25 @@ function App() {
     <div id="map" ref={container} aria-label="Exploration map" />
     <section>
       <strong>Sidequest</strong>
-      <h1>{count} {count === 1 ? 'cell' : 'cells'} unlocked</h1>
+      <h1>Hexes explored: {count}</h1>
+      <details>
+        <summary>Profile</summary>
+        <p>Hexes explored: {count} · {explorationXP(count)} XP</p>
+        <button onClick={() => {
+          if (!window.confirm('Delete all local progress and restore all fog?')) return
+          setActive(false)
+          setSimulate(false)
+          setStatus('Exploration paused.')
+          tracking.current = {}
+          cells.clear()
+          setCount(0)
+          scene.current?.paint()
+          try {
+            localStorage.setItem(key, encode([]))
+            setSaved(true)
+          } catch { setSaved(false) }
+        }}>Delete my data</button>
+      </details>
       <div className="mode">{simulate ? 'Simulated' : 'GPS'} · {quality}</div>
       {mapError ? <p role="alert">{mapError}</p> : mapStatus && <p>{mapStatus}</p>}
       <p role="status">{status}</p>
@@ -228,19 +246,6 @@ function App() {
           setSimulate(event.target.checked)
           setStatus('Exploration paused.')
         }} /> Simulate GPS</label>
-        <button disabled={!count} onClick={() => {
-          if (!window.confirm('Clear all unlocked cells on this device, including real visits?')) return
-          setActive(false)
-          if (!simulate) setStatus('Exploration paused.')
-          tracking.current = { ...tracking.current, streak: undefined }
-          cells.clear()
-          setCount(0)
-          scene.current?.paint()
-          try {
-            localStorage.removeItem(key)
-            setSaved(true)
-          } catch { setSaved(false) }
-        }}>Reset cells</button>
         {simulate && <>
           <label>Accuracy <select defaultValue={simulatedAccuracy.current} onChange={event => {
             simulatedAccuracy.current = Number(event.target.value)

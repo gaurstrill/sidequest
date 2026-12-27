@@ -1,13 +1,21 @@
-export const width = 2 ** 18
-const limit = Math.atan(Math.sinh(Math.PI)) * 180 / Math.PI
-const index = (n: number) => Math.max(0, Math.min(width - 1, Math.floor(n)))
+import { latLngToCell, cellToBoundary, isValidCell, getResolution, gridDisk } from 'h3-js'
+import { grid } from './grid.config.ts'
 
-export function cell(longitude: number, latitude: number) {
-  const lat = Math.max(-limit, Math.min(limit, latitude))
-  const y = Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI
-  return [index((longitude + 180) / 360 * width), index((1 - y) / 2 * width)] as const
+export type Point = [number, number] // longitude, latitude
+
+export function cell(lon: number, lat: number) {
+  return latLngToCell(lat, lon, grid.resolution)
 }
 
-export function corner(x: number, y: number): [number, number] {
-  return [x / width * 360 - 180, Math.atan(Math.sinh(Math.PI * (1 - 2 * y / width))) * 180 / Math.PI]
+export function validHex(id: unknown): id is string {
+  return typeof id === 'string' && /^[0-9a-f]{15}$/.test(id) &&
+    isValidCell(id) && getResolution(id) === grid.resolution
+}
+
+export function boundary(id: string): Point[] {
+  return cellToBoundary(id).map(([lat, lon]) => [lon, lat])
+}
+
+export function neighbours(id: string, radius: number) {
+  return gridDisk(id, radius)
 }

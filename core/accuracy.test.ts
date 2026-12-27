@@ -23,7 +23,7 @@ test('only new, spaced samples confirm the same cell', () => {
   const read = sequence()
   for (const t of [0,0,4999,5000,5000,9999]) assert.equal(read(t).unlock, null)
   const result = read(10000)
-  assert.equal(result.unlock, '131072/131072')
+  assert.equal(result.unlock, '8a754e64992ffff')
   assert.equal(result.visit, false)
   assert.equal(result.xp, true)
 })

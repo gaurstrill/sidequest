@@ -1,5 +1,5 @@
 import type { Map } from 'maplibre-gl'
-import { cell, corner } from '../../core/cells'
+import { boundary, cell, neighbours } from '../../core/cells'
 
 // North-up, flat Mercator keeps tile edges parallel to the screen.
 export function attachFog(map: Map, unlocked: Set<string>) {
@@ -16,27 +16,24 @@ export function attachFog(map: Map, unlocked: Set<string>) {
     ctx.scale(scale, scale)
     ctx.fillStyle = 'rgba(35,39,44,.75)'
     ctx.fillRect(0, 0, w, h)
-    const start = map.unproject([0, 0])
-    const [x, y] = cell(start.lng, start.lat)
-    const origin = map.project(corner(x, y))
-    const size = map.project(corner(x + 1, y)).x - origin.x
-    if (size <= 0) return
-    if (size >= 12) {
-      ctx.strokeStyle = 'rgba(255,255,255,.14)'
+    const center = map.getCenter()
+    const ids = map.getZoom() >= 14 ? neighbours(cell(center.lng, center.lat), 32) : unlocked
+    for (const id of ids) {
       ctx.beginPath()
-      for (let i = origin.x; i < w; i += size) {
-        ctx.moveTo(i, 0)
-        ctx.lineTo(i, h)
+      for (const vertex of boundary(id)) {
+        const p = map.project(vertex)
+        ctx.lineTo(p.x, p.y)
       }
-      for (let j = origin.y; j < h; j += size) {
-        ctx.moveTo(0, j)
-        ctx.lineTo(w, j)
+      ctx.closePath()
+      if (unlocked.has(id)) {
+        ctx.globalCompositeOperation = 'destination-out'
+        ctx.fillStyle = 'black'
+        ctx.fill()
+        ctx.globalCompositeOperation = 'source-over'
+      } else {
+        ctx.strokeStyle = '#ffffff22'
+        ctx.stroke()
       }
-      ctx.stroke()
-    }
-    for (const key of unlocked) {
-      const [a, b] = key.split('/').map(Number)
-      ctx.clearRect(origin.x + (a - x) * size, origin.y + (b - y) * size, size, size)
     }
   }
   map.on('move', paint)
