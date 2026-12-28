@@ -19,7 +19,7 @@ export function fromRow(row:Row, user:string):Favour {
     phase==='expired'||phase==='cancelled'||phase==='declined'?{phase,status:phase}:
       {phase,status:'active' as const}
   return {type:'favour',id:row.id,title:row.title,offer:row.offer,counter:row.counter??undefined,
-    sender:mine?'You':'Alex',helper:mine?'Alex':'You',peer:mine?row.helper_name??'Unclaimed':row.sender_name,
+    sender:mine?'You':'Alex',helper:mine?'Alex':'You',peer:mine?row.helper_name??undefined:row.sender_name,
     reward:row.points,late:row.late,redeemed:row.redeemed,place:row.place??undefined,
     deadline:row.deadline?Date.parse(row.deadline):undefined,...state}
 }
@@ -69,7 +69,7 @@ export function connect(url:string,key:string):FavourRepository {
         missions.push(...data.map(row=>fromRow(row as Row,current.user.id)))
         offset+=data.length
       }
-      return {nickname,missions}
+      return {nickname,missions,points:Number(await rpc('sq_balance'))}
     },
     async send(draft){
       const code=await rpc('sq_send',sendFields(draft))
@@ -78,6 +78,14 @@ export function connect(url:string,key:string):FavourRepository {
     },
     async act({id,operation,offer}:Extract<FavourAction,{kind:'favour'}>){
       await rpc('sq_act',{fid:id,op:operation,proposed:offer?sharedText(offer):null})
+    },
+    async block(fid){await rpc('sq_block',{fid})},
+    async report(fid,reason){await rpc('sq_report',{fid,reason})},
+    async erase(){
+      if(!await session()) return
+      await rpc('sq_delete_me')
+      const {error}=await db.auth.signOut({scope:'local'})
+      if(error) throw Error('Online data deleted. Retry to finish clearing this browser.')
     },
     async preview(code){return (await rpc('sq_preview',{code:inviteCode(code)}))!},
     async claim(code){await rpc('sq_claim',{code:inviteCode(code)})},

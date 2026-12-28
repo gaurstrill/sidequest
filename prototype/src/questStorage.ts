@@ -28,9 +28,12 @@ export function loadProgress(getStore:()=>Store,now:number) {
 export type SharedDraft={title:string,place:string,offer:string,deadline?:number}
 export interface FavourRepository {
   register(nickname:string):Promise<void>
-  load():Promise<{nickname?:string,missions:Favour[]}>
+  load():Promise<{nickname?:string,points?:number,missions:Favour[]}>
   send(draft:SharedDraft):Promise<string>
   act(action:Extract<FavourAction,{kind:'favour'}>):Promise<void>
+  block(fid:string):Promise<void>
+  report(fid:string,reason:string):Promise<void>
+  erase():Promise<void>
   preview(code:string):Promise<string>
   claim(code:string):Promise<void>
 }

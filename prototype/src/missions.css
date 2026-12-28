@@ -101,3 +101,5 @@ main:has(.pick) section { display: none; }
 .shared-panel { margin:12px 0; overflow-wrap:anywhere; }
 .shared-panel input { width:100%; box-sizing:border-box; min-height:44px; }
 .shared-panel summary { padding:12px 0; cursor:pointer; }
+.shared-panel .share { display:block; padding:13px; text-align:center; font-weight:750; background:var(--grass); color:var(--ink); border-radius:12px; text-decoration:none; }
+.shared-panel input[readonly] { border:1px solid var(--edge); border-radius:10px; padding:8px; background:var(--panel); color:var(--text); }

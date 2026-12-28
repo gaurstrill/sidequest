@@ -1,3 +1,4 @@
+import { questLink } from './invites'
 import { SharedPanel, useSharedFavours } from './SharedFavours'
 import { ArriveCard, ArriveForm } from './Arrive'
 import type { Place } from '../../core/navigation'
@@ -66,7 +67,8 @@ export function useJournal(cells:Set<string>,setSaved:(ok:boolean)=>void,initial
     const timer = window.setTimeout(() => setAward(undefined), questConfig.passedMs)
     return () => clearTimeout(timer)
   }, [award])
-  return { server:repository.favours, journal, cells, dispatch, position, setPosition, picking, award }
+  const remote=useSharedFavours(repository.favours)
+  return { remote,server:repository.favours, journal, cells, dispatch, position, setPosition, picking, award }
 }
 
 function remaining(deadline: number | undefined, now: number) {
@@ -101,14 +103,14 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
   const { journal, dispatch, position, picking, award } = model
   const [place,choose]=useState<Place>()
   const [choosing,setChoosing]=useState(false)
-  const [page, setPage] = useState<'map'|'list'|'form'|'pick'|'new'|'explore'|'favour'|'arrive'>('map')
+  const [page, setPage] = useState<'map'|'list'|'form'|'pick'|'new'|'explore'|'favour'|'arrive'>(questLink(location.hash)?'list':'map')
   const [tab,setTab]=useState<'Active'|'Done'|'IOUs'>('Active')
   const [actor,setActor]=useState<Player>('You')
   const picker={place,choose,near:position.point??scene.current?.map.getCenter().toArray(),pick:()=>setChoosing(true)}
   useEffect(()=>{if (page==='map'||page==='new') choose(undefined)},[page])
   const sent=()=>{choose(undefined);setTab('Active');setPage('list')}
   const done=tab==='Done'
-  const remote=useSharedFavours(model.server)
+  const remote=model.remote
   const [local,setLocal]=useState(false)
   const shared=model.server && !local ? remote : undefined
   const simulator=import.meta.env.DEV && !shared
@@ -241,6 +243,9 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
       if(!controller.signal.aborted) setError((e as Error).message)
     } finally { if(!controller.signal.aborted) setBusy(false) }
   }
+  useEffect(()=>{
+    if (remote.notice || remote.error || remote.invite) dialog.current?.scrollTo(0,0)
+  },[remote.notice,remote.error,remote.invite])
   const toast = <Celebration award={award}/>
   const open = !choosing && page!=='map' && page!=='pick'
   const heading={arrive:"New Arrive quest",favour:'New favour',map:'Quests',list:'Quests',form:'Personal mission',pick:'Choose spot',new:'New quest',explore:'Explore'}
@@ -295,14 +300,14 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
         {error && <p role="alert">{error}</p>}
         <button>Create mission · +{rewards[type]} RP</button>
       </form> : <>
+        {shared && <SharedPanel shared={shared}/>}
         {model.server && import.meta.env.DEV && <button className="quiet" onClick={()=>{
           setActor('You');setLocal(!local);setTab('Active')
         }}>{local?'Use online Favours':'Use local simulator'}</button>}
-        {shared && <SharedPanel shared={shared}/>}
         {simulator && <div className="players">Playing as:
           {favourConfig.players.map(player=><button key={player} aria-pressed={player===actor}
             onClick={()=>{setActor(player);setTab('Active');setError('')}}>{player}</button>)}</div>}
-        <div className="quest-balance"><b>{balance.points} Connection Points</b>
+        <div className="quest-balance"><b>{shared?.points??balance.points} Connection Points</b>
           {actor==='You' && <small>{journal.respect} Respect Points</small>}</div>
         <nav>{(['Active','Done','IOUs'] as const).map(label=><button key={label} aria-pressed={tab===label}
           onClick={()=>setTab(label)}>{label}</button>)}</nav>
@@ -311,7 +316,7 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
         {feedback}
         {tab==='Active' && visits && !position.visit && <p>{hint}</p>}
         {list.map(m=>m.type==='arrive'?<ArriveCard key={m.id} m={m} now={now} dispatch={dispatch}
-          weak={!position.visit && !!position.reason}/>:m.type==='favour' ? <FavourCard key={actor+m.id} f={m} actor={actor}
+          weak={!position.visit && !!position.reason}/>:m.type==='favour' ? <FavourCard key={actor+m.id} f={m} actor={actor} shared={shared}
           show={hex=>{if(scene.current)showHex(scene.current.map,hex);setPage('map')}}
           dispatch={shared?.dispatch??dispatch} now={now} iou={tab==='IOUs'}/> : <article key={m.id}>
           <small>{names[m.type]} · {m.status === 'active' ? remaining(m.deadline,now) : m.status} {m.status !== 'expired' && '· +'+m.reward+' RP'}</small>

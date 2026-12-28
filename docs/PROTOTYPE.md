@@ -5,7 +5,7 @@ The web prototype lives in `/prototype`. Section numbers refer to [the vision](V
 ## In scope
 
 - **Fog map** — Show a real map with locked areas in grey. Permanently clear resolution-10 H3 hexes on qualifying visits.
-- **Quests** — Explore, Favour and Arrive run on this device. Favours use a simulated second player.
+- **Quests** — Explore and Arrive run locally. [Real Favours](REAL_FAVOURS.md) use anonymous Supabase sign-in, private invites, Connection Points and IOUs. Development also supports local simulation.
 - **Personal missions** — Users create missions only for themselves. They can visit a place, unlock a specified number of new hexes, or manually check off a task. Deadlines are optional.
 - **Progression** — Award Exploration XP for discovering new locations and Respect Points for completing missions. Include levels and five badges.
 - **Profile** — Show the explored hex count and XP locally. Delete my data resets all progress together.
@@ -13,8 +13,8 @@ The web prototype lives in `/prototype`. Section numbers refer to [the vision](V
 ## Out of scope
 
 1. **Map** — Discovering nearby landmarks, restaurants, cafés, gyms, hidden spots or events. Viewing friends’ unlocked locations, achievements or exploration progress, including controls for sharing that information.
-2. **Missions** — Sending missions to other devices, including private or surprise missions. Accepting challenges, joining community challenges or participating in public quests.
-3. **Progression** — Sharing Connection Points across devices.
+2. **Missions** — Sending Explore, Arrive or personal missions to other devices. Accepting challenges, joining community challenges or participating in public quests.
+3. **Progression** — Transferring Connection Points to another player.
 4. **Navigation** — Fastest Route and Adventure Route.
 5. **Social** — Friends, squads, shared goals, leaderboards, meetups, social events and celebrating others’ achievements.
 6. **Business** — Sponsored missions, map promotions, store rewards or discounts, location-based challenges, events and campaigns.
@@ -22,7 +22,7 @@ The web prototype lives in `/prototype`. Section numbers refer to [the vision](V
 
 ### Technical exclusions
 
-Accounts, a backend, cloud sync, background location and the mobile app are out of scope.
+Permanent accounts, cloud sync of map progress, background location and the mobile app are out of scope. Only shared Favours and their related rewards and safety records use the backend.
 
 ## Open questions
 
@@ -42,6 +42,6 @@ In development, enable Simulate GPS and hold an arrow key to walk or drive. A ta
 
 ## Local quests
 
-New Favours require a place chosen by search or map pin. After acceptance, the first Excellent or Good helper reading inside that hex gives the sender an in-app notice. Delivery and confirmation are separate. In development, accept as Alex in Quests, then choose Alex under Simulator → Simulate GPS and tap the highlighted hex. Alex's simulated readings cannot earn exploration XP. Real GPS belongs to You.
+Local simulator Favours require a place chosen by search or map pin. Online Favours use typed place text only and do not track arrival. After acceptance, the first Excellent or Good helper reading inside that hex gives the sender an in-app notice. Delivery and confirmation are separate. In development, accept as Alex in Quests, then choose Alex under Simulator → Simulate GPS and tap the highlighted hex. Alex's simulated readings cannot earn exploration XP. Real GPS belongs to You.
 
 Arrive uses local weekdays and same-day windows, including both endpoint minutes. Keep the app open. One Excellent or Good reading within 75 m counts even if you are already there. Weak GPS allows a self-report instead. The first check-in each day is final. A verified day earns 5 RP. Reaching the weekly goal with at least half verified earns 20 RP once. At most three quests can pay per day, including bonuses. Extra check-ins count toward progress. Weekly counts reset Monday. Only the last completion date, aggregate counts and reward status are retained, without arrival times.

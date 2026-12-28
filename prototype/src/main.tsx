@@ -1,3 +1,4 @@
+import { questLink } from './invites'
 import { connect } from './onlineFavours'
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -29,6 +30,7 @@ setWorkerUrl(workerUrl)
 const server=import.meta.env.SQ_PUBLIC
 const repository={...deviceQuests,favours:server?connect(server.url,server.key):undefined}
 
+window.addEventListener('hashchange',()=>{if(questLink(location.hash)) location.reload()})
 const unavailable = "Your device can't provide a location right now."
 
 function LastFix({ time }: { time: number }) {
@@ -45,9 +47,9 @@ function App() {
   const [initial] = useState(()=>deviceQuests.load(Date.now()))
   const {cells}=initial
   const [count, setCount] = useState(cells.size)
-  const [active, setActive] = useState(true)
+  const [active, setActive] = useState(!questLink(location.hash))
   const [simulate, setSimulate] = useState(false)
-  const [status, setStatus] = useState('Finding your location…')
+  const [status, setStatus] = useState(active?'Finding your location…':'Exploration paused.')
   const [saved, setSaved] = useState(initial.saved)
   const model = useJournal(cells, setSaved, initial.journal, repository)
   const [hasFix, setHasFix] = useState(false)
@@ -265,7 +267,7 @@ function App() {
   const stats = profile(count, model.journal.respect)
   return <main>
     <div id="map" ref={container} aria-label="Exploration map" />
-    <Navigation feed={feed} speed={speed} scene={scene} planning={planning} ready={hasFix && !mapStatus && !mapError}/>
+    {import.meta.env.DEV && <Navigation feed={feed} speed={speed} scene={scene} planning={planning} ready={hasFix && !mapStatus && !mapError}/>}
     <button className="hud" aria-label={`Open profile, level ${stats.level}`}
       onClick={()=>document.querySelector<HTMLDialogElement>('dialog.profile')?.showModal()}>
       <Crest/>
@@ -313,8 +315,13 @@ function App() {
       {!saved && <p>Progress could not be saved on this device.</p>}
       </div>
       <div className="dock">
-      <Profile count={count} respect={model.journal.respect} award={model.award} reset={() => {
-          if (!window.confirm('Delete all local quests, hexes, XP, Respect, badges and simulator rewards? This cannot be undone. Online Favours, points and IOUs will remain.')) return
+      <Profile count={count} respect={model.journal.respect} award={model.award} reset={async() => {
+          const scope=repository.favours?'Your anonymous account, reports, blocks, points and IOUs will be deleted. Shared Favours and their IOUs disappear for both people. The other person keeps earned points.':'Only local data can be removed in this build.'
+          if (!window.confirm('Delete all device progress and quests? '+scope+' This cannot be undone.')) return
+          try {await model.remote.erase()} catch(e) {
+            window.alert(e instanceof Error?e.message:'Deletion failed. Retry when online.')
+            return
+          }
           setActive(false)
           setSimulate(false)
           setStatus('Exploration paused.')

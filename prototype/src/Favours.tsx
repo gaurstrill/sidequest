@@ -64,10 +64,11 @@ const phases:Record<Favour['phase'],string>={
   confirmed:'Confirmed',declined:'Declined',expired:'Expired',cancelled:'Cancelled',
 }
 
-export function FavourCard({actor,dispatch,f,now,iou,show}:Props & {show:(hex:string)=>void,f:Favour,now:number,iou:boolean}) {
+export function FavourCard({actor,dispatch,f,now,iou,show,shared}:Props & {shared?:Shared,show:(hex:string)=>void,f:Favour,now:number,iou:boolean}) {
+  const [reporting,setReporting]=useState(false)
   const [editing,setEditing]=useState(false)
   const [offer,setOffer]=useState('')
-  const label=(player:Player)=>player==='Alex' && f.peer?f.peer:player
+  const label=(player:Player)=>player==='Alex' && shared?(f.peer??'Unclaimed'):player
   const actions=operations(f,actor)
   const overdue=f.phase==='accepted' && f.deadline!==undefined && now>f.deadline
   return <article className="favour-card">
@@ -91,13 +92,30 @@ export function FavourCard({actor,dispatch,f,now,iou,show}:Props & {show:(hex:st
     }}>
       <label>One counter-offer<input required autoFocus value={offer} maxLength={config.offerLimit}
         onChange={e=>setOffer(e.target.value)} placeholder="What would you like in return?"/></label>
-      <div className="favour-actions"><button disabled={!offer.trim()}>Send counter</button>
+      <div className="favour-actions"><button disabled={shared?.busy||!offer.trim()}>Send counter</button>
         <button type="button" className="quiet" onClick={()=>setEditing(false)}>Back</button></div>
     </form> : <div className="favour-actions">{actions.map(operation=>
-      <button key={operation} className={['cancel','decline','counter'].includes(operation)?'quiet':''}
+      <button key={operation} disabled={shared?.busy} className={['cancel','decline','counter'].includes(operation)?'quiet':''}
         onClick={()=>operation==='counter'?setEditing(true):dispatch({kind:'favour',actor,id:f.id,operation})}>
         {labels[operation]}{f.phase==='countered' && operation!=='cancel'?' counter':''}
       </button>)}</div>}
+    {shared && f.peer!==undefined && <>
+      <div className="favour-actions">
+        <button className="quiet" disabled={shared.busy} onClick={()=>{
+          if(confirm('Block future Favours with '+f.peer+'? Existing Favours stay available.')) void shared.block(f.id)
+        }}>Block</button>
+        <button className="quiet" onClick={()=>setReporting(!reporting)}>{reporting?'Cancel report':'Report'}</button>
+      </div>
+      {reporting && <form onSubmit={e=>{
+        e.preventDefault()
+        void shared.report(f.id,String(new FormData(e.currentTarget).get('reason')))
+        setReporting(false)
+      }}>
+        <label>Reason<select name="reason">{['Spam','Harassment','Unsafe request','Other'].map(reason=>
+          <option key={reason}>{reason}</option>)}</select></label>
+        <button disabled={shared.busy}>Submit report</button>
+      </form>}
+    </>}
     {iou && f.redeemed && <small>✓ This IOU has been used.</small>}
   </article>
 }
