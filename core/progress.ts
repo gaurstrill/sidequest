@@ -34,7 +34,7 @@ export function unlocks(before: ReturnType<typeof profile>, after: ReturnType<ty
 export function encode(ids: Iterable<string>, journal: Journal = { missions: [], respect: 0 }) {
   const hexes = [...new Set(ids)].sort()
   const { level, collection } = profile(hexes.length, journal.respect)
-  return JSON.stringify({ hexes, level, badges: collection.filter(b => b.earned).map(b => b.id),
+  return JSON.stringify({ daily:journal.daily, hexes, level, badges: collection.filter(b => b.earned).map(b => b.id),
     missions: journal.missions.map(cleanQuest), respect: journal.respect })
 }
 
@@ -46,6 +46,7 @@ export function decode(raw: string | null): Set<string> {
 export function readJournal(raw: string | null): Journal {
   const data = raw && JSON.parse(raw)
   return {
+    ...(data?.daily?{daily:data.daily}:{}),
     missions: Array.isArray(data?.missions) ? data.missions.map(cleanQuest) : [],
     respect: Number.isSafeInteger(data?.respect) ? data.respect : 0,
   }

@@ -21,7 +21,7 @@ async function request<T>(endpoint:string, parameters:object, signal:AbortSignal
   return data.items
 }
 
-const provider: Provider = {
+export const provider: Provider = {
   search: (text,start,signal) => request<Place>('search',{text,start},signal),
   routes: (start,end,mode,signal) => request<Route>('routes',{start,end,mode},signal),
 }

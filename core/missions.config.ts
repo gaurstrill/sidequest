@@ -16,3 +16,10 @@ export const favourConfig = {
   defaultOffer:'I owe you one',
   placeLimit:120, offerLimit:120,
 } as const
+
+export const arriveConfig = {
+  quickPicks:['Office','Gym','College','Custom'],
+  days:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],
+  defaults:{days:[1,2,3,4,5],start:'08:00',end:'11:00',goal:3},
+  dailyCap:3, verifiedFraction:0.5,
+} as const

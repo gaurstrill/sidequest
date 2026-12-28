@@ -1,13 +1,14 @@
+import { validHex } from './cells.ts'
 import { favourConfig as config, questConfig } from './missions.config.ts'
 import { rewards } from './rewards.config.ts'
 import type { Journal } from './missions.ts'
 
 export type Player = typeof config.players[number]
 export type FavourDraft = {
-  id:string, title:string, place?:string, deadline?:number, offer?:string
+  id:string, title:string, place?:string, hex?:string, deadline?:number, offer?:string
 }
 export type Favour = FavourDraft & {
-  type:'favour', sender:Player, helper:Player, offer:string, counter?:string,
+  reached?:boolean, type:'favour', sender:Player, helper:Player, offer:string, counter?:string,
   reward:number, late:boolean, redeemed:boolean,
 } & (
   | {status:'active', phase:'sent'|'countered'|'accepted'|'delivered'}
@@ -26,10 +27,11 @@ export function otherPlayer(actor:Player):Player {
 export function sendFavour(draft:FavourDraft,sender:Player,now:number):Favour {
   const {id,deadline}=draft
   const title=draft.title.trim(), place=draft.place?.trim(), offer=draft.offer?.trim()||config.defaultOffer
+  if (!place || !validHex(draft.hex)) throw Error('Choose a place on the map or by search.')
   if (!id || !title || title.length>questConfig.titleLimit || offer.length>config.offerLimit ||
       (place && place.length>config.placeLimit)) throw Error('Check the request, place and offer.')
   if (deadline!==undefined && (!Number.isFinite(deadline)||deadline<=now)) throw Error('Choose a future deadline.')
-  return {type:'favour',id,title,offer,deadline,...(place?{place}:{}),sender,helper:otherPlayer(sender),
+  return {type:'favour',id,title,offer,deadline,place,hex:draft.hex,sender,helper:otherPlayer(sender),
     reward:rewards.favour,phase:'sent',status:'active',late:false,redeemed:false}
 }
 
@@ -50,7 +52,7 @@ export function operations(f:Favour,actor:Player):Operation[] {
 export function changeFavour(f:Favour,action:FavourAction|undefined,now:number):Favour {
   const late=f.deadline!==undefined && now>f.deadline
   if (!action && !late) return f
-  const {place,...closed}=f
+  const {place,hex,...closed}=f
   if (late && (f.phase==='sent'||f.phase==='countered'))
     return {...closed,status:'expired',phase:'expired'}
   if (action?.kind!=='favour' || action.id!==f.id || !operations(f,action.actor).includes(action.operation)) return f

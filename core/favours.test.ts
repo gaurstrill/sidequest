@@ -1,3 +1,4 @@
+import { cell } from './cells.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { operations,otherPlayer,wallet,type Favour,type Operation,type Player } from './favours.ts'
@@ -7,7 +8,7 @@ import { favourConfig as config } from './missions.config.ts'
 import { rewards } from './rewards.config.ts'
 
 const empty:Journal={respect:37,missions:[]}
-const draft={id:'one',title:'Get me a coffee',place:'Test café',deadline:100}
+const draft={id:'one',title:'Get me a coffee',place:'Test café',hex:cell(1,2),deadline:100}
 function send(sender:Player='You',j=empty,id='one'){
   return update(j,{kind:'send',actor:sender,draft:{...draft,id}},0)
 }
@@ -120,4 +121,23 @@ test('independent balances and IOUs in one journal with no change to map progres
   assert.deepEqual(wallet(saved,'You').ious.map(f=>f.id),['c'])
   assert.equal(saved.respect,37)
   for(const player of config.players)assert.deepEqual(wallet(readJournal(encode([])),player),{ious:[],points:0})
+})
+
+test('required place and a single accepted helper arrival notice for either sender',()=>{
+  assert.throws(()=>update(empty,{kind:'send',actor:'Alex',draft:{...draft,hex:undefined}},0))
+  assert.throws(()=>update(empty,{kind:'send',actor:'Alex',draft:{...draft,place:''}},0))
+  for (const sender of config.players) {
+    const sent=send(sender)
+    const reading={kind:sender==='You'?'alex' as const:'reading' as const,point:[1,2] as [number,number],visit:true,newHexes:0}
+    assert.equal(update(sent,reading,1),sent)
+    const accepted=act(sent,otherPlayer(sender),'accept')
+    assert.equal(update(accepted,{...reading,visit:false},51),accepted)
+    assert.equal(update(accepted,{...reading,point:[2,3]},52),accepted)
+    assert.equal(update(accepted,{...reading,kind:sender==='You'?'reading':'alex'},53),accepted)
+    const reached=reload(update(accepted,reading,54))
+    assert.ok(first(reached).reached)
+    assert.equal(update(reached,reading,55),reached)
+    assert.equal(wallet(reached,otherPlayer(sender)).points,0)
+    assert.ok(!encode([],act(reached,sender,'cancel')).includes(draft.hex))
+  }
 })

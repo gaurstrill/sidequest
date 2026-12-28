@@ -1,3 +1,5 @@
+import { cell } from '../../core/cells'
+import { Destination,type Picker } from './Arrive'
 import { useState } from 'react'
 import { operations, otherPlayer, type Favour, type FavourAction, type Operation, type Player } from '../../core/favours'
 import { favourConfig as config, questConfig } from '../../core/missions.config'
@@ -5,7 +7,7 @@ import { rewards } from '../../core/rewards.config'
 
 type Props = {actor:Player,dispatch:(action:FavourAction)=>void}
 
-export function FavourForm({actor,dispatch,sent}:Props & {sent:()=>void}) {
+export function FavourForm({actor,dispatch,sent,picker}:Props & {picker:Picker,sent:()=>void}) {
   const [request,setRequest]=useState<string>(config.quickPicks[0])
   const [offer,setOffer]=useState<string>(config.defaultOffer)
   const [error,setError]=useState('')
@@ -13,9 +15,10 @@ export function FavourForm({actor,dispatch,sent}:Props & {sent:()=>void}) {
     event.preventDefault()
     const fields=new FormData(event.currentTarget)
     const deadline=String(fields.get('deadline'))
+    if (!picker.place) return setError('Choose a place.')
     try {
       dispatch({kind:'send',actor,draft:{id:crypto.randomUUID(),title:request,
-        place:String(fields.get('place')),offer,deadline:deadline?new Date(deadline).getTime():undefined}})
+        place:picker.place.name.slice(0,config.placeLimit),hex:cell(...picker.place.point),offer,deadline:deadline?new Date(deadline).getTime():undefined}})
       sent()
     } catch(e) { setError((e as Error).message) }
   }}>
@@ -29,13 +32,14 @@ export function FavourForm({actor,dispatch,sent}:Props & {sent:()=>void}) {
         }}>{pick}</button>)}</div>
     <label>Request<input required maxLength={questConfig.titleLimit} value={request}
       onChange={e=>setRequest(e.target.value)}/></label>
-    <label>Place · optional<input name="place" maxLength={config.placeLimit} placeholder="A café or meeting spot"/></label>
+    <Destination {...picker}/>
+    <small>The sender gets an in-app notice when the helper reaches this hex after accepting.</small>
     <label>Deadline · optional, local time<input name="deadline" type="datetime-local"/></label>
     <label>Offered in return<input value={offer} placeholder={config.defaultOffer} maxLength={config.offerLimit}
       onChange={e=>setOffer(e.target.value)}/></label>
     <small>Confirm delivery to give {otherPlayer(actor)} {rewards.favour} Connection Points and an IOU. Declining is free.</small>
     {error && <p role="alert">{error}</p>}
-    <button>Send favour</button>
+    <button disabled={!picker.place}>Send favour</button>
   </form>
 }
 
@@ -48,7 +52,7 @@ const phases:Record<Favour['phase'],string>={
   confirmed:'Confirmed',declined:'Declined',expired:'Expired',cancelled:'Cancelled',
 }
 
-export function FavourCard({actor,dispatch,f,now,iou}:Props & {f:Favour,now:number,iou:boolean}) {
+export function FavourCard({actor,dispatch,f,now,iou,show}:Props & {show:(hex:string)=>void,f:Favour,now:number,iou:boolean}) {
   const [editing,setEditing]=useState(false)
   const [offer,setOffer]=useState('')
   const actions=operations(f,actor)
@@ -56,7 +60,9 @@ export function FavourCard({actor,dispatch,f,now,iou}:Props & {f:Favour,now:numb
   return <article className="favour-card">
     <small>{f.sender} → {f.helper} · {phases[f.phase]}{f.late && ' · Fashionably late'}</small>
     <h3>{f.title}</h3>
+    {f.reached && actor===f.sender && <b role="status">{f.helper} reached the destination hex.</b>}
     {f.place && <div>{f.place}</div>}
+    {f.hex && <button className="quiet" onClick={()=>show(f.hex!)}>Show hex</button>}
     {f.deadline!==undefined && f.status==='active' && <small>By {new Date(f.deadline).toLocaleString()}</small>}
     <div className="promise">{f.phase==='confirmed'?'IOU':'In return'} · <b>{f.offer}</b></div>
     {f.phase==='countered' && <div>Proposed instead · <b>{f.counter}</b></div>}

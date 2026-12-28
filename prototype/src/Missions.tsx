@@ -1,3 +1,5 @@
+import { ArriveCard, ArriveForm } from './Arrive'
+import type { Place } from '../../core/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Marker, type Map as LibreMap } from 'maplibre-gl'
@@ -32,6 +34,12 @@ export function useJournal(cells:Set<string>,setSaved:(ok:boolean)=>void,initial
     setJournal(after)
     const added = action.kind === 'reading' ? action.newHexes : 0
     const messages = unlocks(profile(cells.size - added, before.respect), profile(cells.size, after.respect))
+    for (const m of after.missions) {
+      if (m.type==='favour' && m.reached && before.missions.some(old=>old.id===m.id && old.type==='favour' && !old.reached))
+        messages.push('For '+m.sender+' · '+m.helper+' reached the hex for '+m.title)
+      if (m.type==='arrive' && m.last && before.missions.some(old=>old.id===m.id && old.type==='arrive' && old.last!==m.last))
+        messages.push('Quest passed! '+m.title+' · '+(m.selfReported?'Self-reported':'GPS-verified'))
+    }
     if (action.kind==='favour' && action.operation==='confirm') {
       const f=after.missions.find(m=>m.id===action.id)
       const prior=before.missions.find(m=>m.id===action.id)
@@ -90,9 +98,14 @@ export function Celebration({award}: {award?: string[]}) {
 
 export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnType<typeof useJournal>, scene: Scene}) {
   const { journal, dispatch, position, picking, award } = model
-  const [page, setPage] = useState<'map'|'list'|'form'|'pick'|'new'|'explore'|'favour'>('map')
+  const [place,choose]=useState<Place>()
+  const [choosing,setChoosing]=useState(false)
+  const [page, setPage] = useState<'map'|'list'|'form'|'pick'|'new'|'explore'|'favour'|'arrive'>('map')
   const [tab,setTab]=useState<'Active'|'Done'|'IOUs'>('Active')
   const [actor,setActor]=useState<Player>('You')
+  const picker={place,choose,near:position.point??scene.current?.map.getCenter().toArray(),pick:()=>setChoosing(true)}
+  useEffect(()=>{if (page==='map'||page==='new') choose(undefined)},[page])
+  const sent=()=>{choose(undefined);setTab('Active');setPage('list')}
   const done=tab==='Done'
   const balance=wallet(journal,actor)
   const [now, setNow] = useState(Date.now)
@@ -121,8 +134,10 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
     if (!map) return
     const keep = new Set<string>()
     for (const m of journal.missions) {
-      if (m.type==='favour' || m.status!=='active' || (m.type!=='visit' && !m.mystery)) continue
-      const destination=m.type==='visit'?m.target:centre(m.mystery!)
+      if (m.status!=='active') continue
+      const destination=m.type==='visit'||m.type==='arrive'?m.target:
+        m.type==='favour'?m.hex && centre(m.hex):m.mystery && centre(m.mystery)
+      if (!destination) continue
       keep.add(m.id)
       let pin = pins.current.get(m.id)
       if (!pin) {
@@ -131,7 +146,7 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
         pin = new Marker({element:el,anchor:'bottom'}).setLngLat(destination).addTo(map)
         pins.current.set(m.id,pin)
       }
-      if (m.mystery) pin.setLngLat(destination)
+      pin.setLngLat(destination)
       pin.getElement().textContent = m.title + ' · ' + range(destination,position)
     }
     for (const [id,pin] of pins.current) {
@@ -141,7 +156,8 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
   useEffect(()=>{
     const map=scene.current?.map
     if (!map || !ready) return
-    const ids=journal.missions.flatMap(m=>m.type!=='favour' && m.status==='active' && m.mystery?[m.mystery]:[])
+    const ids=journal.missions.flatMap(m=>m.status!=='active'?[]:
+      m.type==='favour' && m.hex?[m.hex]:m.type==='explore' && m.mystery?[m.mystery]:[])
     highlight(map,ids)
   },[scene,journal,ready])
   useEffect(()=>()=>request.current?.abort(),[page])
@@ -151,7 +167,7 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
     if (page==='map') setActor('You')
     setBusy(false)
     setError('')
-    if (page !== 'map' && page !== 'pick') {
+    if (!choosing && page !== 'map' && page !== 'pick') {
       sheet.showModal()
       sheet.scrollTop = 0
       setNow(Date.now())
@@ -160,11 +176,16 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
     }
     sheet.close()
     const map = scene.current?.map
-    if (page !== 'pick' || !map) return
+    if ((!choosing && page !== 'pick') || !map) return
     picking.current = true
     const cursor = map.getCanvas().style.cursor
     map.getCanvas().style.cursor = 'crosshair'
     const sub = map.on('click', ({ lngLat }) => {
+      if (choosing) {
+        choose({point:lngLat.toArray(),name:'Map pin'})
+        setChoosing(false)
+        return
+      }
       setTarget(lngLat.toArray())
       setPage('form')
     })
@@ -173,7 +194,7 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
       sub.unsubscribe()
       map.getCanvas().style.cursor = cursor
     }
-  }, [page,scene,picking])
+  }, [page,scene,picking,choosing])
 
   function start(kind: Draft['type'], text = '') {
     setType(kind); setTitle(text); setDeadline(''); setTarget(undefined)
@@ -205,7 +226,7 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
       const after=dispatch({kind:'mystery',id,swap:!!swapId,origin:current.current.point,
         explored:model.cells,roads,random:Math.random()})
       const quest=after?.missions.find(m=>m.id===id)
-      if(quest?.status==='active' && quest.type!=='favour' && quest.mystery) {
+      if(quest?.status==='active' && quest.type==='explore' && quest.mystery) {
         setPage('map')
         showHex(map,quest.mystery)
       }
@@ -214,11 +235,11 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
     } finally { if(!controller.signal.aborted) setBusy(false) }
   }
   const toast = <Celebration award={award}/>
-  const open = page!=='map' && page!=='pick'
-  const heading={favour:'New favour',map:'Quests',list:'Quests',form:'Personal mission',pick:'Choose spot',new:'New quest',explore:'Explore'}
+  const open = !choosing && page!=='map' && page!=='pick'
+  const heading={arrive:"New Arrive quest",favour:'New favour',map:'Quests',list:'Quests',form:'Personal mission',pick:'Choose spot',new:'New quest',explore:'Explore'}
   const feedback=busy ? <p role="status">Checking nearby walking roads…</p> : error && <p role="alert">{error}</p>
   return <>
-    {page === 'pick' ? <div className="pick">Tap a spot on the map <button onClick={() => setPage('form')}>Cancel</button></div> :
+    {choosing || page === 'pick' ? <div className="pick">Tap a spot on the map <button onClick={() => choosing?setChoosing(false):setPage('form')}>Cancel</button></div> :
       <div className="mission-launch">
         {visits && !position.visit && <div>{hint}</div>}
         <button onClick={() => {setTab('Active');setPage('list')}}><Icon name="missions"/>Quests{active.length > 0 && <sup>{active.length}</sup>}</button>
@@ -230,15 +251,15 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
         <button className="quiet" onClick={()=>setPage(page==='list'?'map':page==='new'?'list':'new')}>{page==='list'?'Close':'Back'}</button>
       </header>
       {page==='new' ? <div className="quest-types">
-        {Object.values(templates).map(t=><button key={t.name} className="starter" disabled={t.stage>2 || (actor==='Alex' && t.name!=='Favour')}
-          onClick={()=>setPage(t.name==='Favour'?'favour':'explore')}>
+        {Object.values(templates).map(t=><button key={t.name} className="starter" disabled={(actor==='Alex' && t.name!=='Favour')}
+          onClick={()=>{choose(undefined);setPage(t.name==='Favour'?'favour':t.name==='Arrive'?'arrive':'explore')}}>
           <Icon name={t.name==='Explore'?'missions':t.name==='Arrive'?'locate':'profile'}/>
           <div><b>{t.name}</b><small>{t.description}</small></div>
-          <span>{t.stage>2?'Soon':actor==='Alex' && t.name==='Explore'?'You only':'Choose ›'}</span>
+          <span>{actor==='Alex' && t.name!=='Favour'?'You only':'Choose ›'}</span>
         </button>)}
         {actor==='You' && <button className="quiet" onClick={()=>start('manual')}>Personal mission</button>}
-      </div> : page==='favour' ? <FavourForm actor={actor} dispatch={dispatch}
-        sent={()=>{setTab('Active');setPage('list')}}/> : page==='explore' ? <div className="explore-choice">
+      </div> : page==='favour' ? <FavourForm actor={actor} dispatch={dispatch} picker={picker} sent={sent}/> :
+        page==='arrive'?<ArriveForm picker={picker} dispatch={dispatch} sent={sent}/> : page==='explore' ? <div className="explore-choice">
         <h3>Clear new hexes</h3>
         <p>Choose a goal to start. Only newly explored hexes count.</p>
         <nav>{questConfig.goals.map(n=><button disabled={busy} key={n} onClick={()=>{
@@ -276,7 +297,9 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
           'Closed quests will appear here.':actor==='Alex'?'No active favours. Ask for a hand.':'Ready for a small adventure? Start with three new hexes.'}</p>}
         {feedback}
         {tab==='Active' && visits && !position.visit && <p>{hint}</p>}
-        {list.map(m=>m.type==='favour' ? <FavourCard key={actor+m.id} f={m} actor={actor}
+        {list.map(m=>m.type==='arrive'?<ArriveCard key={m.id} m={m} now={now} dispatch={dispatch}
+          weak={!position.visit && !!position.reason}/>:m.type==='favour' ? <FavourCard key={actor+m.id} f={m} actor={actor}
+          show={hex=>{if(scene.current)showHex(scene.current.map,hex);setPage('map')}}
           dispatch={dispatch} now={now} iou={tab==='IOUs'}/> : <article key={m.id}>
           <small>{names[m.type]} · {m.status === 'active' ? remaining(m.deadline,now) : m.status} {m.status !== 'expired' && '· +'+m.reward+' RP'}</small>
           <h3>{m.title}</h3>

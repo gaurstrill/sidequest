@@ -52,6 +52,7 @@ function App() {
   const [retry, setRetry] = useState(false)
   const restart = useRef<(() => void) | null>(null)
   const speed = useRef(5)
+  const alex=useRef(false)
   const simulatedAccuracy = useRef(10)
   const sample = useRef<(() => void) | null>(null)
   const tracking = useRef<Tracking>({})
@@ -135,6 +136,13 @@ function App() {
       setRetry(true)
     }
     const move = (longitude: number, latitude: number, accuracy: number, time = Date.now()) => {
+      if (import.meta.env.DEV && simulate && alex.current) {
+        const {visit}=evaluate({},longitude,latitude,time,accuracy)
+        model.dispatch({kind:'alex',point:[longitude,latitude],visit})
+        setStatus(visit?'Alex · Checking favour hexes only.':'Alex needs Excellent or Good GPS.')
+        previous=undefined
+        return
+      }
       const result = evaluate(tracking.current, longitude, latitude, time, accuracy)
       if (result.stale) return
       tracking.current = result.state
@@ -175,13 +183,14 @@ function App() {
 
     if (import.meta.env.DEV && simulate) {
       setStatus('Tap the map or hold arrow keys to start.')
-      let target = map.getCenter().toArray()
+      const targets={You:map.getCenter().toArray(),Alex:map.getCenter().toArray()}
+      const actor=()=>alex.current?'Alex':'You'
       const send = (lng: number, lat: number) => {
-        target = [lng, lat]
+        targets[actor()] = [lng, lat]
         move(lng, lat, simulatedAccuracy.current)
       }
       feed.current.simulate = point=>send(...point)
-      sample.current = () => send(target[0], target[1])
+      sample.current = () => send(...targets[actor()])
       map.keyboard.disable()
       let timer: number | undefined
       function stop() {
@@ -195,6 +204,7 @@ function App() {
         stop()
         const advance = () => {
           if (planning.current) return stop()
+          const target=targets[actor()]
           const p = map.project(target)
           const step = speed.current / 3.6 * MercatorCoordinate.fromLngLat(target).meterInMercatorCoordinateUnits() * 512 * 2 ** map.getZoom()
           if (event.key === 'ArrowUp') p.y -= step
@@ -267,9 +277,14 @@ function App() {
       {import.meta.env.DEV && <details className="sim-tools"><summary>Simulator</summary><div className="dev">
         <label><input type="checkbox" checked={simulate} onChange={event => {
           setActive(true)
+          alex.current=false
           setSimulate(event.target.checked)
         }} /> Simulate GPS</label>
         {simulate && <>
+          <label>Simulate as <select defaultValue="You" onChange={e=>{
+            alex.current=e.target.value==='Alex'
+            setStatus(alex.current?'Tap the map as Alex to check a favour.':'Tap the map to move.')
+          }}><option>You</option><option>Alex</option></select></label>
           <label>Speed <select defaultValue={speed.current} onChange={event => {
             speed.current = Number(event.target.value)
           }}>
