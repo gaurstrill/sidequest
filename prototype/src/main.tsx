@@ -5,7 +5,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import './style.css'
 import { evaluate, type Tracking } from '../../core/accuracy'
 import { confirmation } from '../../core/accuracy.config'
-import { loadProgress } from './questStorage'
+import { deviceQuests } from './questStorage'
 import { explore, type Fix } from '../../core/exploration'
 import { attachFog, type Location } from './fog'
 
@@ -38,14 +38,14 @@ function LastFix({ time }: { time: number }) {
 
 function App() {
   const container = useRef<HTMLDivElement>(null)
-  const [initial] = useState(()=>loadProgress(()=>localStorage,Date.now()))
+  const [initial] = useState(()=>deviceQuests.load(Date.now()))
   const {cells}=initial
   const [count, setCount] = useState(cells.size)
   const [active, setActive] = useState(true)
   const [simulate, setSimulate] = useState(false)
   const [status, setStatus] = useState('Finding your location…')
   const [saved, setSaved] = useState(initial.saved)
-  const model = useJournal(cells, setSaved, initial.journal)
+  const model = useJournal(cells, setSaved, initial.journal, deviceQuests)
   const [hasFix, setHasFix] = useState(false)
   const [quality, setQuality] = useState('Accuracy pending')
   const [retained, setRetained] = useState<number>()
@@ -295,7 +295,7 @@ function App() {
       </div>
       <div className="dock">
       <Profile count={count} respect={model.journal.respect} award={model.award} reset={() => {
-          if (!window.confirm('Delete explored hexes, quests, XP, Respect Points and badges on this device? This cannot be undone.')) return
+          if (!window.confirm('Delete all quests, hexes, XP, Respect, badges and both players’ Connection Points and IOUs on this device? This cannot be undone.')) return
           setActive(false)
           setSimulate(false)
           setStatus('Exploration paused.')

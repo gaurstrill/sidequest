@@ -1,3 +1,4 @@
+import { changeFavour, sendFavour, type Favour, type FavourAction } from './favours.ts'
 import { distance, type Point } from './cells.ts'
 import { rewards } from './rewards.config.ts'
 import { mysteryHex, type Road } from './mystery.ts'
@@ -16,9 +17,9 @@ type State = {
 }
 type Active = Draft & State & {status:'active', mystery?:string}
 type Ended = Details & State & {status:'completed'|'expired', type:Draft['type'], goal?:number}
-export type Quest = Active | Ended
+export type Quest = Active | Ended | Favour
 export type Journal = { missions: Quest[], respect: number }
-export type Action =
+export type Action = FavourAction
   | { kind: 'create', draft: Draft, position?: Point }
   | { kind: 'manual' | 'delete', id: string }
   | { kind: 'reading', point: Point, visit: boolean, newHexes: number, added?: readonly string[] }
@@ -38,6 +39,10 @@ function finish(m:Active,status:Ended['status']):Ended {
 // Scrub destinations left on finished v2 records, including already expired visits.
 export function cleanQuest(m:Quest):Quest {
   if (m.status==='active') return m
+  if (m.type==='favour') {
+    const {place,...closed}=m
+    return closed
+  }
   const {target,mystery,...ended}=m as Ended & {target?:Point,mystery?:string}
   return ended
 }
@@ -50,6 +55,7 @@ export function update(journal: Journal, action: Action, now: number): Journal {
   }
   let respect = journal.respect
   const missions = journal.missions.map((m): Quest => {
+    if (m.type==='favour') return changeFavour(m,action.kind==='favour'?action:undefined,now)
     if (m.status !== 'active') return m
     if (m.deadline !== undefined && now > m.deadline) return finish(m,'expired')
     let progress = m.progress
@@ -64,15 +70,17 @@ export function update(journal: Journal, action: Action, now: number): Journal {
     respect += m.reward
     return finish({...m,progress},'completed')
   })
+  if (action.kind==='send' && !missions.some(m=>m.id===action.draft.id))
+    missions.unshift(sendFavour(action.draft,action.actor,now))
   if (action.kind==='mystery') {
     const existing=missions.find(m=>m.id===action.id)
-    if (action.swap ? existing?.status!=='active' || !existing.mystery : !!existing)
+    if (action.swap ? existing?.status!=='active' || existing.type==='favour' || !existing.mystery : !!existing)
       throw Error('This quest is no longer available.')
     const excluded=new Set(action.explored)
-    for (const m of missions) if (m.status==='active' && m.mystery) excluded.add(m.mystery)
+    for (const m of missions) if (m.status==='active' && m.type!=='favour' && m.mystery) excluded.add(m.mystery)
     const mystery=mysteryHex(action.origin,action.roads,excluded,action.random)
     if (!mystery) throw Error('No eligible public walking roads found. Try again in another area.')
-    if (existing && existing.status==='active') {
+    if (existing && existing.type!=='favour' && existing.status==='active') {
       missions[missions.indexOf(existing)]={...existing,mystery}
     } else {
       missions.unshift({id:action.id,title:'Mystery hex',type:'explore',goal:1,mystery,
@@ -88,7 +96,7 @@ export function update(journal: Journal, action: Action, now: number): Journal {
     missions.unshift({ ...d, title: d.title.trim(), status: 'active', reward: rewards[d.type],
       progress: 0, mustLeave: d.type === 'visit' && !!action.position && inside(distance(action.position, d.target)) })
   }
-  if (action.kind === 'delete') return { respect, missions: missions.filter(m => m.id !== action.id) }
+  if (action.kind === 'delete') return { respect, missions: missions.filter(m => m.type==='favour' || m.id !== action.id) }
   return missions.length === journal.missions.length && missions.every((m,i) => m === journal.missions[i])
     ? journal : { missions, respect }
 }

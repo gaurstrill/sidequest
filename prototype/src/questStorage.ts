@@ -1,4 +1,5 @@
-import { decode, legacyKey, migrateProgress, progressKey, readJournal } from '../../core/progress.ts'
+import { encode, decode, legacyKey, migrateProgress, progressKey, readJournal } from '../../core/progress.ts'
+import type { Journal } from '../../core/missions.ts'
 
 type Store=Pick<Storage,'getItem'|'setItem'|'removeItem'>
 
@@ -19,4 +20,16 @@ export function loadProgress(getStore:()=>Store,now:number) {
     if (raw!==current || store.getItem(legacyKey)!==null) saveProgress(store,raw)
   } catch { saved=false }
   return {cells:decode(raw),journal:readJournal(raw),saved}
+}
+
+// The UI deals in journal snapshots. Only this adapter knows the storage
+// format, key migration or device storage API.
+export interface QuestRepository {
+  load(now:number):ReturnType<typeof loadProgress>
+  save(cells:ReadonlySet<string>,journal:Journal):void
+}
+
+export const deviceQuests:QuestRepository={
+  load:now=>loadProgress(()=>localStorage,now),
+  save:(cells,journal)=>saveProgress(localStorage,encode(cells,journal)),
 }

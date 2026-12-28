@@ -4,9 +4,11 @@ import { Marker, type Map as LibreMap } from 'maplibre-gl'
 import { centre, distance, type Point } from '../../core/cells'
 import { update, type Action, type Draft, type Journal } from '../../core/missions'
 import { rewards } from '../../core/rewards.config'
-import { questConfig, templates, visitRadius } from '../../core/missions.config'
-import { encode, profile, unlocks } from '../../core/progress'
-import { saveProgress } from './questStorage'
+import { favourConfig, questConfig, templates, visitRadius } from '../../core/missions.config'
+import { profile, unlocks } from '../../core/progress'
+import type { QuestRepository } from './questStorage'
+import { wallet, type Player } from '../../core/favours'
+import { FavourForm, FavourCard } from './Favours'
 import { highlight, nearbyRoads, showHex } from './questMap'
 import './missions.css'
 import { Icon } from './Field'
@@ -16,7 +18,7 @@ type Scene = { current: { map: LibreMap } | null }
 const names = { visit: 'Visit a place', explore: 'Explore new hexes', manual: 'Manual' }
 const safety='Stay on public roads. Never enter private or restricted areas. Swap any unsafe or unreachable hex.'
 
-export function useJournal(cells:Set<string>,setSaved:(ok:boolean)=>void,initial:Journal) {
+export function useJournal(cells:Set<string>,setSaved:(ok:boolean)=>void,initial:Journal,repository:QuestRepository) {
   const [journal,setJournal]=useState(initial)
   const latest = useRef(journal)
   const [award, setAward] = useState<string[]>()
@@ -30,11 +32,17 @@ export function useJournal(cells:Set<string>,setSaved:(ok:boolean)=>void,initial
     setJournal(after)
     const added = action.kind === 'reading' ? action.newHexes : 0
     const messages = unlocks(profile(cells.size - added, before.respect), profile(cells.size, after.respect))
+    if (action.kind==='favour' && action.operation==='confirm') {
+      const f=after.missions.find(m=>m.id===action.id)
+      const prior=before.missions.find(m=>m.id===action.id)
+      if (f?.type==='favour' && f.phase==='confirmed' && prior?.status==='active')
+        messages.push('Quest passed! '+f.helper+' earned '+f.reward+' Connection Points and an IOU')
+    }
     if (messages.length) setAward(previous=>
       previous?.some(isPass) && !messages.some(isPass) ? previous : messages)
     if (action.kind === 'reset') setAward(undefined)
     try {
-      saveProgress(localStorage,encode(cells,after))
+      repository.save(cells,after)
       setSaved(true)
     } catch { setSaved(false) }
     return after
@@ -82,8 +90,11 @@ export function Celebration({award}: {award?: string[]}) {
 
 export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnType<typeof useJournal>, scene: Scene}) {
   const { journal, dispatch, position, picking, award } = model
-  const [page, setPage] = useState<'map'|'list'|'form'|'pick'|'new'|'explore'>('map')
-  const [done, setDone] = useState(false)
+  const [page, setPage] = useState<'map'|'list'|'form'|'pick'|'new'|'explore'|'favour'>('map')
+  const [tab,setTab]=useState<'Active'|'Done'|'IOUs'>('Active')
+  const [actor,setActor]=useState<Player>('You')
+  const done=tab==='Done'
+  const balance=wallet(journal,actor)
   const [now, setNow] = useState(Date.now)
   const [type, setType] = useState<Draft['type']>('explore')
   const [title, setTitle] = useState('')
@@ -97,8 +108,9 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
   const [error, setError] = useState('')
   const dialog = useRef<HTMLDialogElement>(null)
   const pins = useRef(new Map<string,Marker>())
-  const active = journal.missions.filter(m => m.status === 'active')
-  const list = done ? journal.missions.filter(m => m.status !== 'active') : active
+  const visible=journal.missions.filter(m=>actor==='You'||m.type==='favour')
+  const active = visible.filter(m => m.status === 'active')
+  const list = tab==='IOUs' ? balance.ious : done ? visible.filter(m => m.status !== 'active') : active
   const visits = active.some(m => m.type === 'visit')
   const hint = position.point || position.reason
     ? 'Visit missions need Excellent or Good accuracy. The current reading cannot verify a visit.'
@@ -109,7 +121,7 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
     if (!map) return
     const keep = new Set<string>()
     for (const m of journal.missions) {
-      if (m.status!=='active' || (m.type!=='visit' && !m.mystery)) continue
+      if (m.type==='favour' || m.status!=='active' || (m.type!=='visit' && !m.mystery)) continue
       const destination=m.type==='visit'?m.target:centre(m.mystery!)
       keep.add(m.id)
       let pin = pins.current.get(m.id)
@@ -129,13 +141,14 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
   useEffect(()=>{
     const map=scene.current?.map
     if (!map || !ready) return
-    const ids=journal.missions.flatMap(m=>m.status==='active' && m.mystery?[m.mystery]:[])
+    const ids=journal.missions.flatMap(m=>m.type!=='favour' && m.status==='active' && m.mystery?[m.mystery]:[])
     highlight(map,ids)
   },[scene,journal,ready])
   useEffect(()=>()=>request.current?.abort(),[page])
   useEffect(() => () => { for (const pin of pins.current.values()) pin.remove() }, [])
   useEffect(() => {
     const sheet = dialog.current!
+    if (page==='map') setActor('You')
     setBusy(false)
     setError('')
     if (page !== 'map' && page !== 'pick') {
@@ -176,7 +189,7 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
     else draft = {...common,type:kind}
     try {
       dispatch({kind:'create',draft,position:position.point})
-      setDone(false); setPage('list')
+      setTab('Active'); setPage('list')
     } catch (e) { setError((e as Error).message) }
   }
   async function mystery(swapId?:string) {
@@ -192,7 +205,7 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
       const after=dispatch({kind:'mystery',id,swap:!!swapId,origin:current.current.point,
         explored:model.cells,roads,random:Math.random()})
       const quest=after?.missions.find(m=>m.id===id)
-      if(quest?.status==='active' && quest.mystery) {
+      if(quest?.status==='active' && quest.type!=='favour' && quest.mystery) {
         setPage('map')
         showHex(map,quest.mystery)
       }
@@ -202,13 +215,13 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
   }
   const toast = <Celebration award={award}/>
   const open = page!=='map' && page!=='pick'
-  const heading={map:'Quests',list:'Quests',form:'Personal mission',pick:'Choose spot',new:'New quest',explore:'Explore'}
+  const heading={favour:'New favour',map:'Quests',list:'Quests',form:'Personal mission',pick:'Choose spot',new:'New quest',explore:'Explore'}
   const feedback=busy ? <p role="status">Checking nearby walking roads…</p> : error && <p role="alert">{error}</p>
   return <>
     {page === 'pick' ? <div className="pick">Tap a spot on the map <button onClick={() => setPage('form')}>Cancel</button></div> :
       <div className="mission-launch">
         {visits && !position.visit && <div>{hint}</div>}
-        <button onClick={() => {setDone(false);setPage('list')}}><Icon name="missions"/>Quests{active.length > 0 && <sup>{active.length}</sup>}</button>
+        <button onClick={() => {setTab('Active');setPage('list')}}><Icon name="missions"/>Quests{active.length > 0 && <sup>{active.length}</sup>}</button>
       </div>}
     {!open && award && createPortal(toast,document.body)}
     <dialog ref={dialog} className="missions" onCancel={() => setPage('map')} aria-label="Quests">
@@ -217,19 +230,20 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
         <button className="quiet" onClick={()=>setPage(page==='list'?'map':page==='new'?'list':'new')}>{page==='list'?'Close':'Back'}</button>
       </header>
       {page==='new' ? <div className="quest-types">
-        {Object.values(templates).map(t=><button key={t.name} className="starter" disabled={t.stage!==1}
-          onClick={()=>setPage('explore')}>
+        {Object.values(templates).map(t=><button key={t.name} className="starter" disabled={t.stage>2 || (actor==='Alex' && t.name!=='Favour')}
+          onClick={()=>setPage(t.name==='Favour'?'favour':'explore')}>
           <Icon name={t.name==='Explore'?'missions':t.name==='Arrive'?'locate':'profile'}/>
           <div><b>{t.name}</b><small>{t.description}</small></div>
-          <span>{t.stage===1?'Choose ›':'Soon'}</span>
+          <span>{t.stage>2?'Soon':actor==='Alex' && t.name==='Explore'?'You only':'Choose ›'}</span>
         </button>)}
-        <button className="quiet" onClick={()=>start('manual')}>Personal mission</button>
-      </div> : page==='explore' ? <div className="explore-choice">
+        {actor==='You' && <button className="quiet" onClick={()=>start('manual')}>Personal mission</button>}
+      </div> : page==='favour' ? <FavourForm actor={actor} dispatch={dispatch}
+        sent={()=>{setTab('Active');setPage('list')}}/> : page==='explore' ? <div className="explore-choice">
         <h3>Clear new hexes</h3>
         <p>Choose a goal to start. Only newly explored hexes count.</p>
         <nav>{questConfig.goals.map(n=><button disabled={busy} key={n} onClick={()=>{
           dispatch({kind:'explore',id:crypto.randomUUID(),goal:n})
-          setDone(false);setPage('list')
+          setTab('Active');setPage('list')
         }}>{n} hexes</button>)}</nav>
         <small>Each quest earns {rewards.explore} RP.</small>
         <h3>Mystery hex</h3>
@@ -251,12 +265,19 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
         {error && <p role="alert">{error}</p>}
         <button>Create mission · +{rewards[type]} RP</button>
       </form> : <>
-        <div>{journal.respect} Respect Points</div>
-        <nav>{['Active','Done'].map((label,i)=><button key={label} aria-pressed={done === !!i} onClick={()=>setDone(!!i)}>{label}</button>)}</nav>
-        {!list.length && <p>{done?'Completed and expired quests will appear here.':'Ready for a small adventure? Start with three new hexes.'}</p>}
+        {import.meta.env.DEV && <div className="players">Playing as:
+          {favourConfig.players.map(player=><button key={player} aria-pressed={player===actor}
+            onClick={()=>{setActor(player);setTab('Active');setError('')}}>{player}</button>)}</div>}
+        <div className="quest-balance"><b>{balance.points} Connection Points</b>
+          {actor==='You' && <small>{journal.respect} Respect Points</small>}</div>
+        <nav>{(['Active','Done','IOUs'] as const).map(label=><button key={label} aria-pressed={tab===label}
+          onClick={()=>setTab(label)}>{label}</button>)}</nav>
+        {!list.length && <p>{tab==='IOUs'?'Confirmed favours you helped with will appear here.':done?
+          'Closed quests will appear here.':actor==='Alex'?'No active favours. Ask for a hand.':'Ready for a small adventure? Start with three new hexes.'}</p>}
         {feedback}
-        {!done && visits && !position.visit && <p>{hint}</p>}
-        {list.map(m=><article key={m.id}>
+        {tab==='Active' && visits && !position.visit && <p>{hint}</p>}
+        {list.map(m=>m.type==='favour' ? <FavourCard key={actor+m.id} f={m} actor={actor}
+          dispatch={dispatch} now={now} iou={tab==='IOUs'}/> : <article key={m.id}>
           <small>{names[m.type]} · {m.status === 'active' ? remaining(m.deadline,now) : m.status} {m.status !== 'expired' && '· +'+m.reward+' RP'}</small>
           <h3>{m.title}</h3>
           {m.status==='active' && m.mystery ? <>

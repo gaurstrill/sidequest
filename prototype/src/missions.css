@@ -76,3 +76,18 @@ main:has(.pick) section { display: none; }
   .quest-passed>div { animation:pass-in .25s ease-out; }
   @keyframes pass-in { from { opacity:0; transform:scale(.9); } }
 }
+
+.players,.quest-balance,.favour-actions { display:flex; align-items:center; gap:8px; margin:12px 0; }
+.players { font-size:14px; color:var(--muted); }
+.players button { width:26%; padding:8px 0; }
+.players button:first-child { margin-left:auto; }
+.quest-balance { flex-wrap:wrap; justify-content:space-between; font-size:14px; }
+.quest-balance b { color:var(--ice); }
+.quick-picks { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+.quick-picks button,.favour-actions button { padding:9px 6px; font-size:14px; }
+.favour-actions { flex-wrap:wrap; margin-bottom:0; }
+.favour-actions button { flex:1 1 auto; width:auto; }
+.favour-card { overflow-wrap:anywhere; }
+.promise { padding:10px 12px; border-radius:12px; background:var(--tile); margin:10px 0; }
+.promise b { color:var(--respect); }
+.favour-form input[type=datetime-local] { appearance:none; }
