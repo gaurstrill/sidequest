@@ -15,7 +15,7 @@ test('only sorted unique hexes and default progress survive reload', () => {
   const a = cell(0, 0), b = cell(1, 1)
   const raw = encode([b,a,b])
   assert.equal(raw, encode([a,b]))
-  assert.deepEqual(JSON.parse(raw), { hexes: [a,b].sort(), level: 1, badges: [], missions: [] })
+  assert.deepEqual(JSON.parse(raw), { hexes: [a,b].sort(), level: 1, badges: ['first'], missions: [], respect: 0 })
   assert.equal(explorationXP(decode(raw).size), explorationXP(2))
   assert.equal(decode('["131072/131072"]').size, 0)
 })

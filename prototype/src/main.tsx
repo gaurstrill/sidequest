@@ -5,13 +5,19 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import './style.css'
 import { evaluate, type Tracking } from '../../core/accuracy'
 import { confirmation } from '../../core/accuracy.config'
-import { decode, encode, progressKey as key, explorationXP } from '../../core/progress'
+import { decode, encode, progressKey as key } from '../../core/progress'
 import { explore, type Fix } from '../../core/exploration'
 import { attachFog, type Location } from './fog'
 
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
+import { Crest, Icon, dusk } from './Field'
+import { profile } from '../../core/progress'
+import { Profile } from './Profile'
+import { Missions, useJournal } from './Missions'
 import { Navigation } from './Navigation'
 import { createPlayer } from './player'
+
+import './game.css'
 
 // Bundle the module worker explicitly so it survives Vite dependency optimisation.
 setWorkerUrl(workerUrl)
@@ -44,8 +50,9 @@ function App() {
   const [count, setCount] = useState(cells.size)
   const [active, setActive] = useState(false)
   const [simulate, setSimulate] = useState(false)
-  const [status, setStatus] = useState('Visit grey hexes to reveal the map.')
+  const [status, setStatus] = useState('Explore new hexes to lift the fog.')
   const [saved, setSaved] = useState(true)
+  const model = useJournal(cells, setSaved)
   const [hasFix, setHasFix] = useState(false)
   const [quality, setQuality] = useState('Accuracy pending')
   const [retained, setRetained] = useState<number>()
@@ -93,6 +100,7 @@ function App() {
     const view: Scene = { map }
     scene.current = view
     map.once('style.load', () => {
+      dusk(map)
       view.fog = attachFog(map, cells)
       view.fog.locate(view.location)
     })
@@ -104,6 +112,7 @@ function App() {
   }, [cells])
 
   useEffect(() => {
+    model.setPosition({visit:false})
     setQuality('Accuracy pending')
     setRetry(false)
     setRetained(undefined)
@@ -120,6 +129,7 @@ function App() {
     player.current = marker
 
     const fail = (message: string) => {
+      model.setPosition(old => ({...old, visit:false, reason:message}))
       previous = undefined
       tracking.current = { ...tracking.current, streak: undefined }
       setRetained(tracking.current.last?.time)
@@ -148,18 +158,20 @@ function App() {
       } else {
         setStatus(simulate ? 'Tap the map or hold arrow keys to move.' : 'Exploring')
       }
-      if (!result.show) return
-      setHasFix(true)
-      marker.move([longitude, latitude], accuracy, rule.position !== 'precise')
+      model.setPosition(old => ({
+        point: result.show ? [longitude,latitude] : old.point, visit:result.visit, reason:rule.level,
+      }))
+      if (result.show) {
+        setHasFix(true)
+        marker.move([longitude, latitude], accuracy, rule.position !== 'precise')
+      }
       const added = step.ids.filter(hex => !cells.has(hex))
-      if (!added.length) return
-      added.forEach(hex => cells.add(hex))
-      view.fog?.reveal(added)
-      setCount(cells.size)
-      try {
-        localStorage.setItem(key, encode(cells))
-        setSaved(true)
-      } catch { setSaved(false) }
+      if (added.length) {
+        added.forEach(hex => cells.add(hex))
+        view.fog?.reveal(added)
+        setCount(cells.size)
+      }
+      model.dispatch({kind:'reading', point:[longitude,latitude], visit:result.visit, newHexes:added.length})
     }
 
     if (import.meta.env.DEV && simulate) {
@@ -177,7 +189,7 @@ function App() {
         timer = undefined
       }
       const keys = (event: KeyboardEvent) => {
-        if (planning.current || event.target instanceof HTMLSelectElement || event.altKey || event.metaKey || event.ctrlKey || !event.key.startsWith('Arrow')) return
+        if (planning.current || model.picking.current || document.querySelector('dialog[open]') || event.target instanceof HTMLSelectElement || event.altKey || event.metaKey || event.ctrlKey || !event.key.startsWith('Arrow')) return
         event.preventDefault()
         if (event.repeat) return
         stop()
@@ -198,7 +210,7 @@ function App() {
       window.addEventListener('keyup', stop)
       window.addEventListener('blur', stop)
       window.addEventListener('keydown', keys)
-      const clicks = map.on('click', ({ lngLat }) => { if (!planning.current) send(lngLat.lng, lngLat.lat) })
+      const clicks = map.on('click', ({ lngLat }) => { if (!planning.current && !model.picking.current) send(lngLat.lng, lngLat.lat) })
       map.getCanvas().style.cursor = 'crosshair'
       return () => {
         sample.current = null
@@ -236,42 +248,22 @@ function App() {
     }
   }, [active, cells, simulate])
 
+  const stats = profile(count, model.journal.respect)
   return <main>
     <div id="map" ref={container} aria-label="Exploration map" />
     <Navigation scene={scene} planning={planning} ready={hasFix && !mapStatus && !mapError}/>
-    <section>
-      <strong>Sidequest</strong>
-      <h1>Hexes explored: {count}</h1>
-      <details>
-        <summary>Profile</summary>
-        <p>Hexes explored: {count} · {explorationXP(count)} XP</p>
-        <button onClick={() => {
-          if (!window.confirm('Delete all local progress and restore all fog?')) return
-          setActive(false)
-          setSimulate(false)
-          setStatus('Exploration paused.')
-          tracking.current = {}
-          cells.clear()
-          setCount(0)
-          scene.current?.fog?.reveal([])
-          try {
-            localStorage.setItem(key, encode([]))
-            setSaved(true)
-          } catch { setSaved(false) }
-        }}>Delete my data</button>
-      </details>
-      <div className="mode">{simulate ? 'Simulated' : 'GPS'} · {quality}</div>
-      {mapError ? <p role="alert">{mapError}</p> : mapStatus && <p>{mapStatus}</p>}
-      <p role="status">{status}</p>
-      {retained !== undefined && <LastFix time={retained} />}
-      {retry && <button onClick={() => restart.current?.()}>Try again</button>}
-      {!saved && <p>Progress could not be saved on this device.</p>}
-      <button className="recentre" disabled={!hasFix} onClick={() => player.current?.recentre()}>Recentre</button>
-      {!simulate && <button onClick={() => {
-        if (active) setStatus('Exploration paused.')
-        setActive(!active)
-      }}>{active ? 'Pause exploration' : 'Start exploring'}</button>}
-      {import.meta.env.DEV && <div className="dev">
+    <header className="hud">
+      <Crest/>
+      <div className="identity"><h1>Sidequest</h1>
+        <div className="rank">LVL {stats.level}<progress aria-label="Level progress" max={stats.step} value={stats.within}/></div>
+      </div>
+      <div className="score"><b>{count}</b>Hexes</div>
+      <div className="score"><b>{stats.xp}</b>XP</div>
+      <div className="score"><b>{stats.respect}</b>RP</div>
+    </header>
+    <button className="locate" aria-label="Recentre" title="Recentre" disabled={!hasFix} onClick={() => player.current?.recentre()}><Icon name="locate"/></button>
+    <div className="console">
+      {import.meta.env.DEV && <details className="sim-tools"><summary>Simulator</summary><div className="dev">
         <label><input type="checkbox" checked={simulate} onChange={event => {
           setActive(false)
           setSimulate(event.target.checked)
@@ -292,8 +284,35 @@ function App() {
           </select></label>
           <button onClick={() => sample.current?.()}>Send reading</button>
         </>}
-      </div>}
-    </section>
+      </div></details>}
+      <div className="readout">
+      <div className="mode">{simulate ? 'Simulated' : 'GPS'} · {quality}</div>
+      {mapError ? <p role="alert">{mapError}</p> : mapStatus && <p>{mapStatus}</p>}
+      <p role="status">{status}</p>
+      {retained !== undefined && <LastFix time={retained} />}
+      {retry && <button onClick={() => restart.current?.()}>Try again</button>}
+      {!saved && <p>Progress could not be saved on this device.</p>}
+      </div>
+      <div className="dock">
+      <Profile count={count} respect={model.journal.respect} award={model.award} reset={() => {
+          if (!window.confirm('Delete explored hexes, missions, XP, Respect Points and badges on this device? This cannot be undone.')) return
+          setActive(false)
+          setSimulate(false)
+          setStatus('Exploration paused.')
+          tracking.current = {}
+          cells.clear()
+          setCount(0)
+          scene.current?.fog?.reveal([])
+          model.dispatch({kind:'reset'})
+        }}/>
+      <button className="start" onClick={() => {
+        if (simulate) { setSimulate(false); setStatus('Exploration paused.'); return }
+        if (active) setStatus('Exploration paused.')
+        setActive(!active)
+      }}><Icon name={active || simulate ? 'pause' : 'play'}/>{active ? 'Pause' : simulate ? 'Exit sim' : 'Start exploring'}</button>
+        <Missions model={model} scene={scene}/>
+      </div>
+    </div>
   </main>
 }
 

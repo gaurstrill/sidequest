@@ -4,7 +4,7 @@ import { fog } from '../../core/grid.config'
 import { opacity, shift } from '../../core/exploration'
 
 export type Location = { point: Point, accuracy: number }
-const colour = (alpha: number) => `rgba(35,39,44,${alpha})`
+const colour = (alpha: number) => `rgba(8,19,42,${alpha})`
 
 // Keep a north-up, overscanned texture. MapLibre handles bearing and subpixel
 // pans. Rebuild geometry only when the viewport leaves the buffer or IDs change.
@@ -78,7 +78,7 @@ export function attachFog(map: LibreMap, explored: Set<string>) {
       ctx.fillStyle = g
     }
     ctx.fillRect(0,0,size,size)
-    ctx.strokeStyle = '#ffffff32'
+    ctx.strokeStyle = '#85cff53a'
     ctx.lineWidth = .8
     ctx.stroke(outlines)
     // Fill all permanent holes in a single nonzero winding pass. Shared

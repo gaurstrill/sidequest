@@ -1,0 +1,43 @@
+.profile-link, .profile header, .profile h3, .profile li {
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+}
+.profile-link { background:#e2efea; color:#075c49; margin:8px 0; min-height:44px; }
+.profile-link:hover { background:#c8e4da; }
+.profile {
+  width:min(460px,100%); max-width:100%; max-height:94dvh; box-sizing:border-box;
+  padding:20px; background:#fffef8; border:0; border-radius:22px; overflow:auto;
+  font:15px/1.4 system-ui,sans-serif; color:#17342e;
+}
+.profile::backdrop { background:#0c242877; }
+.profile h2,.profile h3,.profile ul { margin:0; padding:0; }
+.profile header button { width:auto; background:#e2efea; color:#075c49; min-height:44px; }
+.level-card {
+  margin:14px 0 10px; padding:18px; border-radius:16px; background:#074e40;
+  color:#fffef8; font-size:14px;
+}
+.level-card h2 { font-size:32px; letter-spacing:-1px; }
+.level-card progress { display:block; width:100%; height:12px; margin:6px 0; accent-color:#ffdb79; }
+.balances { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.balances div { background:#edf3e9; padding:12px; font-size:13px; border-radius:12px; }
+.balances b { display:block; font-size:23px; }
+.profile p { font-size:13px; margin:12px 0 18px; }
+.profile li { padding:11px 0; border-bottom:1px solid #dce5dd; }
+.profile li div { flex:1; }
+.profile small { display:block; font-size:12px; font-weight:500; }
+.profile li span { font-size:12px; font-weight:650; }
+.profile svg {
+  width:23px; height:23px; padding:10px; fill:none; stroke:currentColor; stroke-width:1.8;
+  stroke-linejoin:round; stroke-linecap:round; background:#e6eae6; color:#62716d;
+  clip-path:polygon(50% 0,96% 25%,96% 75%,50% 100%,4% 75%,4% 25%);
+}
+.earned svg { background:#ffdb79; color:#72440a; }
+.earned span { color:#036548; }
+.profile .wipe { background:transparent; color:#99371d; margin-top:10px; min-height:44px; }
+.award { animation:gain .45s ease-out both; }
+@keyframes gain {
+  from { opacity:0; transform:translate(-50%,-12px) scale(.88); }
+  65% { transform:translate(-50%,2px) scale(1.035); }
+  to { opacity:1; transform:translate(-50%,0) scale(1); }
+}
+@media (prefers-reduced-motion:reduce) { .award { animation:none; } }
+@media (max-width:480px) { .profile { margin:auto 0 0; border-radius:22px 22px 0 0; } }
