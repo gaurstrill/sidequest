@@ -4,14 +4,14 @@ import type { Plugin } from 'vite'
 import { failure, isPoint, lookup, plan, searchable, type Transport } from '../core/navigation.ts'
 import { navigation } from '../core/navigation.config.ts'
 
-export function orsProxy(): Plugin {
+export function orsProxy(root:string): Plugin {
+  let key: string | undefined
+  try { key = parseEnv(readFileSync(root+'/.env.local','utf8')).ORS_API_KEY?.trim() }
+  catch { /* No local route provider. */ }
   return {
     name:'local-ors', apply:'serve',
+    config(){ return {define:{'import.meta.env.SQ_ROUTES':JSON.stringify(!!key)}} },
     configureServer(server) {
-      // This file is evaluated by Vite on the server, never imported by the app.
-      let key: string | undefined
-      try { key = parseEnv(readFileSync(server.config.root+'/.env.local','utf8')).ORS_API_KEY?.trim() }
-      catch { /* A missing local key disables only route planning. */ }
       server.middlewares.use('/api/navigation', async (req,res) => {
         function finish(status:number, value:unknown) {
           if (res.destroyed) return

@@ -25,3 +25,6 @@ expo-env.d.ts
 .env.*
 .envrc
 *.env
+
+# macOS metadata
+.DS_Store

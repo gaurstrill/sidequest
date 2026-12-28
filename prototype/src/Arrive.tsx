@@ -10,6 +10,7 @@ import { provider } from './Navigation'
 
 export type Picker = {place?:Place, choose:(place?:Place)=>void, pick:()=>void, near?:Point}
 export function Destination({place,choose,pick,near}:Picker) {
+  const search=import.meta.env.DEV && import.meta.env.SQ_ROUTES
   const [text,setText]=useState('')
   const [results,setResults]=useState<Place[]>([])
   const [message,setMessage]=useState('')
@@ -17,7 +18,7 @@ export function Destination({place,choose,pick,near}:Picker) {
   const start=origin??near
   useEffect(()=>{
     setResults([]);setMessage('')
-    if (place || !searchable(text)) return
+    if (!search || place || !searchable(text)) return
     if (!start) return setMessage('Waiting for location. You can still pick on the map.')
     const controller=new AbortController()
     const timer=setTimeout(async()=>{
@@ -32,12 +33,12 @@ export function Destination({place,choose,pick,near}:Picker) {
     return ()=>{clearTimeout(timer);controller.abort()}
   },[text,place,start])
   return <div className="destination-field">
-    <label>Place · required<input placeholder="Search nearby" value={place?.name??text}
-      onFocus={e=>e.target.select()} maxLength={navigation.maximumQuery} onChange={e=>{choose(undefined);setText(e.target.value)}}/></label>
+    {search?<label>Place · required<input placeholder="Search nearby" value={place?.name??text}
+      onFocus={e=>e.target.select()} maxLength={navigation.maximumQuery} onChange={e=>{choose(undefined);setText(e.target.value)}}/></label>:<p>Place · {place?.name??"Pick a point on the map"}</p>}
     {message && <small role="status">{message}</small>}
     {results.map((p,i)=><button type="button" key={i} onClick={()=>choose(p)}>{p.name}</button>)}
     <button type="button" className="quiet" onClick={pick}>{place?'Change on map':'Pick on map'}</button>
-    <small>© <a href="https://openrouteservice.org/" target="_blank" rel="noreferrer">openrouteservice.org</a> by HeiGIT | Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a></small>
+    {search && <small>© <a href="https://openrouteservice.org/" target="_blank" rel="noreferrer">openrouteservice.org</a> by HeiGIT | Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a></small>}
   </div>
 }
 

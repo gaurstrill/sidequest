@@ -76,7 +76,7 @@ function App() {
       map = new Map({
       container: container.current!,
       style: 'https://tiles.openfreemap.org/styles/liberty',
-      center: [77.21, 28.63], zoom: 15, minZoom: 2, maxZoom: 20,
+      center: [-0.128, 51.508], zoom: 15, minZoom: 2, maxZoom: 20,
       renderWorldCopies: false, maxPitch: 0,
       attributionControl: false,
       })
@@ -267,7 +267,7 @@ function App() {
   const stats = profile(count, model.journal.respect)
   return <main>
     <div id="map" ref={container} aria-label="Exploration map" />
-    {import.meta.env.DEV && <Navigation feed={feed} speed={speed} scene={scene} planning={planning} ready={hasFix && !mapStatus && !mapError}/>}
+    {import.meta.env.DEV && import.meta.env.SQ_ROUTES && <Navigation feed={feed} speed={speed} scene={scene} planning={planning} ready={hasFix && !mapStatus && !mapError}/>}
     <button className="hud" aria-label={`Open profile, level ${stats.level}`}
       onClick={()=>document.querySelector<HTMLDialogElement>('dialog.profile')?.showModal()}>
       <Crest/>
@@ -307,6 +307,8 @@ function App() {
         </>}
       </div></details>}
       <div className="readout">
+      {!server && <p>Supabase off · {import.meta.env.DEV?'Local You/Alex Favours':'Online Favours unavailable'}</p>}
+      {(!import.meta.env.DEV || !import.meta.env.SQ_ROUTES) && <p>Navigation off · {import.meta.env.DEV?'No routing key':'Development only'}</p>}
       <div className="mode">{simulate ? 'Simulated' : 'GPS'} · {quality}</div>
       {mapError ? <p role="alert">{mapError}</p> : mapStatus && <p>{mapStatus}</p>}
       <p role="status">{status}</p>

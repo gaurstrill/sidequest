@@ -9,7 +9,7 @@ export default defineConfig(({mode})=>{
     throw Error('Set the Supabase project URL and a publishable key together.')
   return {
   define: {'import.meta.env.SQ_PUBLIC':JSON.stringify(url?{url,key}:null)},
-  plugins: [orsProxy()],
+  plugins: [orsProxy(import.meta.dirname)],
   server: { cors: false, host: 'localhost', fs: { allow: ['.', '../core'] } },
   preview: { host: 'localhost' },
   }
