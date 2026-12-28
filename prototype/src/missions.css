@@ -98,3 +98,6 @@ main:has(.pick) section { display: none; }
 .destination-field button { margin-bottom:5px; overflow-wrap:anywhere; }
 .missions article { overflow-wrap:anywhere; }
 .destination-field a { color:inherit; }
+.shared-panel { margin:12px 0; overflow-wrap:anywhere; }
+.shared-panel input { width:100%; box-sizing:border-box; min-height:44px; }
+.shared-panel summary { padding:12px 0; cursor:pointer; }

@@ -8,7 +8,7 @@ export type FavourDraft = {
   id:string, title:string, place?:string, hex?:string, deadline?:number, offer?:string
 }
 export type Favour = FavourDraft & {
-  reached?:boolean, type:'favour', sender:Player, helper:Player, offer:string, counter?:string,
+  peer?:string, reached?:boolean, type:'favour', sender:Player, helper:Player, offer:string, counter?:string,
   reward:number, late:boolean, redeemed:boolean,
 } & (
   | {status:'active', phase:'sent'|'countered'|'accepted'|'delivered'}
@@ -76,4 +76,12 @@ export function wallet(journal:Journal,player:Player) {
   const ious=journal.missions.filter((m):m is Favour=>
     m.type==='favour' && m.phase==='confirmed' && m.helper===player)
   return {ious,points:ious.reduce((n,f)=>n+f.reward,0)}
+}
+
+// Keep machine-readable latitude/longitude pairs out of free-text sharing too.
+export function sharedText(value:string) {
+  const text=value.trim()
+  if (/(?:^|[^\d.])[+-]?\d{1,3}(?:\.\d+)?\s*[,;]\s*[+-]?\d{1,3}(?:\.\d+)?(?!\d)|[+-]?\d{1,3}\.\d+\s+[+-]?\d{1,3}\.\d+/.test(text))
+    throw Error('Use a place name instead of coordinates.')
+  return text
 }

@@ -1,3 +1,4 @@
+import type { Favour,FavourAction } from '../../core/favours.ts'
 import { encode, decode, legacyKey, migrateProgress, progressKey, readJournal } from '../../core/progress.ts'
 import type { Journal } from '../../core/missions.ts'
 
@@ -24,7 +25,18 @@ export function loadProgress(getStore:()=>Store,now:number) {
 
 // The UI deals in journal snapshots. Only this adapter knows the storage
 // format, key migration or device storage API.
+export type SharedDraft={title:string,place:string,offer:string,deadline?:number}
+export interface FavourRepository {
+  register(nickname:string):Promise<void>
+  load():Promise<{nickname?:string,missions:Favour[]}>
+  send(draft:SharedDraft):Promise<string>
+  act(action:Extract<FavourAction,{kind:'favour'}>):Promise<void>
+  preview(code:string):Promise<string>
+  claim(code:string):Promise<void>
+}
+
 export interface QuestRepository {
+  favours?:FavourRepository
   load(now:number):ReturnType<typeof loadProgress>
   save(cells:ReadonlySet<string>,journal:Journal):void
 }

@@ -1,3 +1,4 @@
+import type { Shared } from './SharedFavours'
 import { cell } from '../../core/cells'
 import { Destination,type Picker } from './Arrive'
 import { useState } from 'react'
@@ -7,7 +8,7 @@ import { rewards } from '../../core/rewards.config'
 
 type Props = {actor:Player,dispatch:(action:FavourAction)=>void}
 
-export function FavourForm({actor,dispatch,sent,picker}:Props & {picker:Picker,sent:()=>void}) {
+export function FavourForm({actor,dispatch,sent,picker,shared}:Props & {shared?:Shared,picker:Picker,sent:()=>void}) {
   const [request,setRequest]=useState<string>(config.quickPicks[0])
   const [offer,setOffer]=useState<string>(config.defaultOffer)
   const [error,setError]=useState('')
@@ -15,6 +16,14 @@ export function FavourForm({actor,dispatch,sent,picker}:Props & {picker:Picker,s
     event.preventDefault()
     const fields=new FormData(event.currentTarget)
     const deadline=String(fields.get('deadline'))
+    if (shared) {
+      const place=String(fields.get('place')).trim()
+      if (!place) return setError('Enter a place.')
+      setError('')
+      void shared.send({title:request,place,offer:offer.trim()||config.defaultOffer,
+        deadline:deadline?new Date(deadline).getTime():undefined},sent)
+      return
+    }
     if (!picker.place) return setError('Choose a place.')
     try {
       dispatch({kind:'send',actor,draft:{id:crypto.randomUUID(),title:request,
@@ -22,8 +31,8 @@ export function FavourForm({actor,dispatch,sent,picker}:Props & {picker:Picker,s
       sent()
     } catch(e) { setError((e as Error).message) }
   }}>
-    <p>For {otherPlayer(actor)} · On this device only</p>
-    {!import.meta.env.DEV && <small>Replies are available only in the development simulator. No message will be sent.</small>}
+    {shared?<p>Share a private invite with one helper.</p>:<p>For {otherPlayer(actor)} · On this device only</p>}
+    {!shared && !import.meta.env.DEV && <small>Replies are available only in the development simulator. No message will be sent.</small>}
     <div className="quick-picks">{config.quickPicks.map(pick=>
       <button type="button" key={pick} aria-pressed={pick==='Custom'?!config.quickPicks.some(p=>p!=='Custom' && p===request):request===pick}
         onClick={e=>{
@@ -32,14 +41,17 @@ export function FavourForm({actor,dispatch,sent,picker}:Props & {picker:Picker,s
         }}>{pick}</button>)}</div>
     <label>Request<input required maxLength={questConfig.titleLimit} value={request}
       onChange={e=>setRequest(e.target.value)}/></label>
+    {shared?<label>Place · text only<input required name="place" autoComplete="off" maxLength={config.placeLimit}
+      placeholder="Main library entrance"/><small>Use a place name. Do not enter coordinates.</small></label>:<>
     <Destination {...picker}/>
-    <small>The sender gets an in-app notice when the helper reaches this hex after accepting.</small>
+    <small>The sender gets an in-app notice when the helper reaches this hex after accepting.</small></>}
     <label>Deadline · optional, local time<input name="deadline" type="datetime-local"/></label>
     <label>Offered in return<input value={offer} placeholder={config.defaultOffer} maxLength={config.offerLimit}
       onChange={e=>setOffer(e.target.value)}/></label>
-    <small>Confirm delivery to give {otherPlayer(actor)} {rewards.favour} Connection Points and an IOU. Declining is free.</small>
+    <small>Confirm delivery to give {shared?"your helper":otherPlayer(actor)} {rewards.favour} Connection Points and an IOU. Declining is free.</small>
     {error && <p role="alert">{error}</p>}
-    <button disabled={!picker.place}>Send favour</button>
+    {shared?.error && <p role="alert">{shared.error}</p>}
+    <button disabled={shared?shared.busy:!picker.place}>Send favour</button>
   </form>
 }
 
@@ -55,10 +67,11 @@ const phases:Record<Favour['phase'],string>={
 export function FavourCard({actor,dispatch,f,now,iou,show}:Props & {show:(hex:string)=>void,f:Favour,now:number,iou:boolean}) {
   const [editing,setEditing]=useState(false)
   const [offer,setOffer]=useState('')
+  const label=(player:Player)=>player==='Alex' && f.peer?f.peer:player
   const actions=operations(f,actor)
   const overdue=f.phase==='accepted' && f.deadline!==undefined && now>f.deadline
   return <article className="favour-card">
-    <small>{f.sender} → {f.helper} · {phases[f.phase]}{f.late && ' · Fashionably late'}</small>
+    <small>{label(f.sender)} → {label(f.helper)} · {phases[f.phase]}{f.late && ' · Fashionably late'}</small>
     <h3>{f.title}</h3>
     {f.reached && actor===f.sender && <b role="status">{f.helper} reached the destination hex.</b>}
     {f.place && <div>{f.place}</div>}
@@ -66,10 +79,10 @@ export function FavourCard({actor,dispatch,f,now,iou,show}:Props & {show:(hex:st
     {f.deadline!==undefined && f.status==='active' && <small>By {new Date(f.deadline).toLocaleString()}</small>}
     <div className="promise">{f.phase==='confirmed'?'IOU':'In return'} · <b>{f.offer}</b></div>
     {f.phase==='countered' && <div>Proposed instead · <b>{f.counter}</b></div>}
-    {f.phase==='confirmed' && <small>{f.helper} earned {f.reward} Connection Points · {f.redeemed?'Redeemed':'Unredeemed'}</small>}
+    {f.phase==='confirmed' && <small>{label(f.helper)} earned {f.reward} Connection Points · {f.redeemed?'Redeemed':'Unredeemed'}</small>}
     {f.phase==='declined' && <small>No points lost.</small>}
     {overdue && <small>Late delivery is still welcome.</small>}
-    {f.phase==='delivered' && actor===f.helper && <small>Waiting for {f.sender} to confirm.</small>}
+    {f.phase==='delivered' && actor===f.helper && <small>Waiting for {label(f.sender)} to confirm.</small>}
     {editing && actions.includes('counter') ? <form onSubmit={event=>{
       event.preventDefault()
       if (!offer.trim()) return

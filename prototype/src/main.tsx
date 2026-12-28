@@ -1,3 +1,4 @@
+import { connect } from './onlineFavours'
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Map, MercatorCoordinate, setWorkerUrl, AttributionControl, NavigationControl } from 'maplibre-gl'
@@ -25,6 +26,9 @@ import './game.css'
 applyInterface()
 setWorkerUrl(workerUrl)
 
+const server=import.meta.env.SQ_PUBLIC
+const repository={...deviceQuests,favours:server?connect(server.url,server.key):undefined}
+
 const unavailable = "Your device can't provide a location right now."
 
 function LastFix({ time }: { time: number }) {
@@ -45,7 +49,7 @@ function App() {
   const [simulate, setSimulate] = useState(false)
   const [status, setStatus] = useState('Finding your location…')
   const [saved, setSaved] = useState(initial.saved)
-  const model = useJournal(cells, setSaved, initial.journal, deviceQuests)
+  const model = useJournal(cells, setSaved, initial.journal, repository)
   const [hasFix, setHasFix] = useState(false)
   const [quality, setQuality] = useState('Accuracy pending')
   const [retained, setRetained] = useState<number>()
@@ -310,7 +314,7 @@ function App() {
       </div>
       <div className="dock">
       <Profile count={count} respect={model.journal.respect} award={model.award} reset={() => {
-          if (!window.confirm('Delete all quests, hexes, XP, Respect, badges and both players’ Connection Points and IOUs on this device? This cannot be undone.')) return
+          if (!window.confirm('Delete all local quests, hexes, XP, Respect, badges and simulator rewards? This cannot be undone. Online Favours, points and IOUs will remain.')) return
           setActive(false)
           setSimulate(false)
           setStatus('Exploration paused.')

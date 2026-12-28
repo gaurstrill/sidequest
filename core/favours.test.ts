@@ -1,7 +1,7 @@
 import { cell } from './cells.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { operations,otherPlayer,wallet,type Favour,type Operation,type Player } from './favours.ts'
+import { sharedText,operations,otherPlayer,wallet,type Favour,type Operation,type Player } from './favours.ts'
 import { update,type Journal } from './missions.ts'
 import { encode,readJournal,migrateProgress } from './progress.ts'
 import { favourConfig as config } from './missions.config.ts'
@@ -140,4 +140,9 @@ test('required place and a single accepted helper arrival notice for either send
     assert.equal(wallet(reached,otherPlayer(sender)).points,0)
     assert.ok(!encode([],act(reached,sender,'cancel')).includes(draft.hex))
   }
+})
+
+test('shared free text rejects pasted coordinate pairs',()=>{
+  assert.equal(sharedText(' Gate 3 '),'Gate 3')
+  for(const value of ['1.234, -2.345','Pin: -1.234 2.345','[1,2]']) assert.throws(()=>sharedText(value))
 })

@@ -1,3 +1,4 @@
+import { SharedPanel, useSharedFavours } from './SharedFavours'
 import { ArriveCard, ArriveForm } from './Arrive'
 import type { Place } from '../../core/navigation'
 import { useEffect, useRef, useState } from 'react'
@@ -65,7 +66,7 @@ export function useJournal(cells:Set<string>,setSaved:(ok:boolean)=>void,initial
     const timer = window.setTimeout(() => setAward(undefined), questConfig.passedMs)
     return () => clearTimeout(timer)
   }, [award])
-  return { journal, cells, dispatch, position, setPosition, picking, award }
+  return { server:repository.favours, journal, cells, dispatch, position, setPosition, picking, award }
 }
 
 function remaining(deadline: number | undefined, now: number) {
@@ -107,7 +108,12 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
   useEffect(()=>{if (page==='map'||page==='new') choose(undefined)},[page])
   const sent=()=>{choose(undefined);setTab('Active');setPage('list')}
   const done=tab==='Done'
-  const balance=wallet(journal,actor)
+  const remote=useSharedFavours(model.server)
+  const [local,setLocal]=useState(false)
+  const shared=model.server && !local ? remote : undefined
+  const simulator=import.meta.env.DEV && !shared
+  const synced=shared?.missions??[]
+  const balance=wallet(simulator?journal:{missions:synced,respect:0},actor)
   const [now, setNow] = useState(Date.now)
   const [type, setType] = useState<Draft['type']>('explore')
   const [title, setTitle] = useState('')
@@ -121,7 +127,8 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
   const [error, setError] = useState('')
   const dialog = useRef<HTMLDialogElement>(null)
   const pins = useRef(new Map<string,Marker>())
-  const visible=journal.missions.filter(m=>actor==='You'||m.type==='favour')
+  const visible=!simulator?[...synced,...journal.missions.filter(m=>m.type!=='favour')]:
+    journal.missions.filter(m=>actor==='You'||m.type==='favour')
   const active = visible.filter(m => m.status === 'active')
   const list = tab==='IOUs' ? balance.ious : done ? visible.filter(m => m.status !== 'active') : active
   const visits = active.some(m => m.type === 'visit')
@@ -251,14 +258,16 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
         <button className="quiet" onClick={()=>setPage(page==='list'?'map':page==='new'?'list':'new')}>{page==='list'?'Close':'Back'}</button>
       </header>
       {page==='new' ? <div className="quest-types">
-        {Object.values(templates).map(t=><button key={t.name} className="starter" disabled={(actor==='Alex' && t.name!=='Favour')}
+        {Object.values(templates).map(t=><button key={t.name} className="starter" disabled={(actor==='Alex' && t.name!=='Favour') || (t.name==='Favour' && !simulator && !shared)}
           onClick={()=>{choose(undefined);setPage(t.name==='Favour'?'favour':t.name==='Arrive'?'arrive':'explore')}}>
           <Icon name={t.name==='Explore'?'missions':t.name==='Arrive'?'locate':'profile'}/>
           <div><b>{t.name}</b><small>{t.description}</small></div>
           <span>{actor==='Alex' && t.name!=='Favour'?'You only':'Choose ›'}</span>
         </button>)}
+        {!shared && !simulator && <small>Online Favours are not configured on this build.</small>}
         {actor==='You' && <button className="quiet" onClick={()=>start('manual')}>Personal mission</button>}
-      </div> : page==='favour' ? <FavourForm actor={actor} dispatch={dispatch} picker={picker} sent={sent}/> :
+      </div> : page==='favour' ? shared && !shared.nickname?<SharedPanel shared={shared}/>:
+        <FavourForm actor={actor} shared={shared} dispatch={dispatch} picker={picker} sent={sent}/> :
         page==='arrive'?<ArriveForm picker={picker} dispatch={dispatch} sent={sent}/> : page==='explore' ? <div className="explore-choice">
         <h3>Clear new hexes</h3>
         <p>Choose a goal to start. Only newly explored hexes count.</p>
@@ -286,7 +295,11 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
         {error && <p role="alert">{error}</p>}
         <button>Create mission · +{rewards[type]} RP</button>
       </form> : <>
-        {import.meta.env.DEV && <div className="players">Playing as:
+        {model.server && import.meta.env.DEV && <button className="quiet" onClick={()=>{
+          setActor('You');setLocal(!local);setTab('Active')
+        }}>{local?'Use online Favours':'Use local simulator'}</button>}
+        {shared && <SharedPanel shared={shared}/>}
+        {simulator && <div className="players">Playing as:
           {favourConfig.players.map(player=><button key={player} aria-pressed={player===actor}
             onClick={()=>{setActor(player);setTab('Active');setError('')}}>{player}</button>)}</div>}
         <div className="quest-balance"><b>{balance.points} Connection Points</b>
@@ -300,7 +313,7 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
         {list.map(m=>m.type==='arrive'?<ArriveCard key={m.id} m={m} now={now} dispatch={dispatch}
           weak={!position.visit && !!position.reason}/>:m.type==='favour' ? <FavourCard key={actor+m.id} f={m} actor={actor}
           show={hex=>{if(scene.current)showHex(scene.current.map,hex);setPage('map')}}
-          dispatch={dispatch} now={now} iou={tab==='IOUs'}/> : <article key={m.id}>
+          dispatch={shared?.dispatch??dispatch} now={now} iou={tab==='IOUs'}/> : <article key={m.id}>
           <small>{names[m.type]} · {m.status === 'active' ? remaining(m.deadline,now) : m.status} {m.status !== 'expired' && '· +'+m.reward+' RP'}</small>
           <h3>{m.title}</h3>
           {m.status==='active' && m.mystery ? <>
