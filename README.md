@@ -1,0 +1,54 @@
+# Sidequest
+
+Familiar journeys can become so routine that we stop noticing nearby streets. Sidequest turns a walk into a small exploration game. Reveal the map, set a goal for the week or ask someone for a favour.
+
+## Run the demo without keys
+
+Use Node.js 24 with npm, a WebGL-capable browser and an internet connection for map tiles. From the repository root, run the following commands.
+
+```sh
+npm ci --prefix core
+npm ci --prefix prototype
+npm run dev --prefix prototype
+```
+
+Open the localhost URL Vite prints, normally [http://localhost:5173](http://localhost:5173). No environment file, account or location permission is needed for the simulator. The development server binds to localhost only. Without keys the app shows that Supabase and navigation are off. Map picking remains available.
+
+## Try it in a few minutes
+
+1. Deny location permission if you prefer. Open **Simulator**, enable **Simulate GPS**, leave **You** selected and choose 10 m accuracy. Tap the map or click **Send reading**. Hold an arrow key to move. Choose walking or driving speed.
+2. In **Quests → New quest → Explore**, select three hexes. Visit three new areas. Each new hex clears permanently and earns 1 XP. At 135 m accuracy the marker is approximate and earns nothing. Switch back to 10 m to continue.
+3. In **Quests → New quest → Favour**, select a request, pick a nearby point on the map and send. In **Playing as**, switch to **Alex** and accept. To test the arrival notice, close Quests, choose Alex in the GPS simulator and tap inside the highlighted hex. Return to Quests and select Alex again.
+4. As Alex, mark delivered. Switch to You and confirm. Switch back to Alex and open **IOUs**. Check the 10 Connection Points and mark the IOU redeemed. Both players are simulated on this device.
+5. Try **Arrive** with a map pin, today’s weekday and a time window covering now. Send a precise fix within 75 m. Weak GPS allows a self-report toward the weekly goal without daily points. Keep the app open for automatic detection.
+6. **Profile** shows Exploration XP, Respect Points, level, five badges and the Classic/Sunset switch. **Delete my data** clears progress. With online Favours enabled it also deletes the anonymous account and shared IOUs. The other player keeps earned points.
+
+## Test and build
+
+Run in another terminal from the repository root after installation.
+
+```sh
+npm test --prefix prototype
+npm run build --prefix prototype
+node prototype/check-build.mjs
+```
+
+The build runs strict TypeScript checks and writes static files to `prototype/dist`. Without a routing key the last command checks only for the credential variable name. The [GitHub workflow](.github/workflows/pull-request.yml) installs both lockfiles, tests and builds on pull requests and pushes to main.
+
+## Optional services
+
+Create an ignored `prototype/.env.local` only if you want integrations. Restart Vite after changing it. Never commit credentials.
+
+| Variable | Purpose |
+| --- | --- |
+| `ORS_API_KEY` | Enables nearby search and walking, cycling and driving directions through the local development proxy. Never give it a Vite client prefix. |
+| `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` | Set both to enable online Favours. Use only the publishable key. Enable anonymous Auth and apply both migrations in order using the [setup and two-browser guide](docs/REAL_FAVOURS.md). |
+
+## Known limits
+
+- **Live Supabase and WhatsApp are untested.** Local tests used PostgreSQL, simulated Auth and HTTP endpoints, and a simulated WhatsApp preview. Localhost links only work on the same machine. Clearing browser data loses access to an anonymous account.
+- Simulator controls and navigation are development-only. Static builds have no routing proxy. Route estimates exclude live traffic. Search and directions send locations to the route provider.
+- Map tiles require network access. GPS works in the foreground. Explored hex IDs, active personal destinations and local progress remain on the device. Online Favours share typed text, not GPS traces. Stay on public paths and swap unsafe mystery hexes.
+- The production bundle triggers a Vite size warning. No deployment is included.
+
+See the [vision](docs/VISION.md), [prototype scope](docs/PROTOTYPE.md) and [Codex evidence](docs/CODEX_EVIDENCE.md).

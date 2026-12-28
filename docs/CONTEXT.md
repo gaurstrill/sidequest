@@ -2,7 +2,7 @@
 
 Sidequest turns everyday movement into an open-world game. A familiar walk can reveal a new street, advance a personal mission and unlock a badge. The map gives players a reason to explore, and the long-term goal is for them to spend more time experiencing the world around them.
 
-This snapshot covers the **feat/navigation** working tree, including uncommitted theme and guidance changes. [Vision](VISION.md) describes the ambition. [Prototype scope](PROTOTYPE.md) records the original boundaries. The branch has since added navigation.
+This historical snapshot covers the navigation stage. See the [README](../README.md) for current setup and [Real Favours](REAL_FAVOURS.md) for subsequent online changes. [Vision](VISION.md) describes the ambition. [Prototype scope](PROTOTYPE.md) records the original boundaries. The branch has since added navigation.
 
 ## What a player can do today
 
