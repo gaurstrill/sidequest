@@ -1,24 +1,46 @@
-.plan-open,.planner {
-  position:fixed; z-index:3; background:#101e35; color:#eff7ff; border:1px solid #526780;
-  box-sizing:border-box; box-shadow:0 5px 18px #05132b55; font:14px/1.35 system-ui,sans-serif;
+main { --bar-top:calc(14px + env(safe-area-inset-top)); --controls:calc(46px + env(safe-area-inset-bottom)); }
+.route-search,.planner {
+  position:fixed; z-index:3; left:16px; width:380px; background:var(--panel); color:var(--text);
+  border:1px solid var(--edge); box-sizing:border-box; box-shadow:var(--shadow); border-radius:16px;
 }
-.plan-open { top:calc(101px + env(safe-area-inset-top)); left:14px; width:auto; font-weight:750; min-height:44px; }
-.plan-open:disabled { opacity:.76; cursor:default; }
-main:has(.pick) .plan-open,main:has(.planner) :is(.console,section) { display:none; }
-.planner { bottom:calc(42px + env(safe-area-inset-bottom)); left:0; right:0; margin:auto;
-  width:min(440px,calc(100% - 20px)); max-height:48dvh; overflow:auto; border-radius:18px; padding:12px; }
-.planner nav,.planner header,.planner .option { display:flex; gap:6px; align-items:center; justify-content:space-between; }
-.planner header { margin-bottom:6px; font-size:16px; overflow-wrap:anywhere; }
-.planner button,.planner input { background:#263c58; color:#fff; font-size:14px; padding:9px; min-height:44px; margin:3px 0; }
-.planner header button,.planner [role=status] button { width:auto; }
-.planner input { width:100%; box-sizing:border-box; font-size:16px; border:1px solid #7993af; border-radius:9px; }
-.planner input::placeholder,.planner small,.planner a { color:#c6d9ed; }
-.planner small { display:block; margin-top:6px; font-size:11px; }
-.planner [aria-pressed=true] { background:#beff63; color:#101e35; }
+.route-search { top:var(--bar-top); height:56px; display:flex; align-items:center; gap:10px; padding:5px 6px 5px 16px; }
+.route-search input { background:transparent; border:none; min-width:0; flex:1; font:500 16px system-ui; color:inherit; height:42px; }
+.route-search input::placeholder,.planner small,.planner a { color:var(--muted); }
+.route-search button { width:44px; height:44px; padding:0; font-size:26px; background:#263c58; }
+main .hud { top:var(--bar-top); left:auto; right:16px; width:min(408px,calc(100vw - 428px)); text-align:left; }
+main .hud:hover { background:var(--panel); }
+main:has(.pick) .route-search,main:has(.planner) .console:not(:has(dialog[open])) { display:none; }
+main:has(.planner) .console:has(dialog[open]),main:has(.planner) .dock { display:contents; }
+main:has(.planner) :is(.dock,.console)>:not(dialog,.dock) { display:none; }
+main .locate { top:auto; right:14px; bottom:var(--controls); }
+main #map .maplibregl-ctrl-top-right { top:auto; bottom:calc(var(--controls) + 54px); }
+.planner { top:calc(var(--bar-top) + 66px); max-height:calc(100dvh - var(--bar-top) - 112px); overflow:auto; padding:14px; }
+.planner nav,.planner .option { display:flex; gap:6px; align-items:center; justify-content:space-between; }
+.planner header { margin:0 3px 8px; font-size:16px; overflow-wrap:anywhere; }
+.planner button { background:#263c58; color:white; font:650 14px system-ui; padding:8px; min-height:44px; margin:3px 0; }
+.planner small { display:block; margin:6px 0 3px; font-size:11px; }
+.planner [aria-pressed=true] { background:var(--route-blue); }
 .planner .place { text-align:left; }
 .planner .option { font-size:13px; }
-@media(min-width:800px) { .plan-open { top:112px; left:24px; } }
-/* Leave room for the exploration panel on branches with the compact map UI. */
-main:has(> section) .plan-open { top:auto; bottom:42px; left:14px; }
-main:has(.planner) > .locate { display:none; }
-@media(max-height:550px) { .planner { max-height:44dvh; } }
+.planner .route-start { background:var(--grass); color:var(--ink); min-height:48px; font-size:17px; cursor:not-allowed; }
+@media(max-width:840px) {
+  main .hud { height:56px; padding:6px 10px; gap:6px; }
+  main .hud svg { width:32px; }
+  main .hud h1 { font-size:16px; }
+}
+@media(max-width:740px) {
+  main .hud { width:64px; right:10px; padding:0; text-align:center; }
+  main .hud :is(svg,h1,progress,.score) { display:none; }
+  main .hud .rank { justify-content:center; margin:0; font-size:14px; }
+  .route-search { left:10px; width:calc(100% - 92px); }
+  .planner { top:auto; left:8px; width:calc(100% - 16px); bottom:var(--controls); max-height:45dvh; padding:10px; }
+  main:has(.planner) .locate { bottom:calc(var(--controls) + var(--sheet-height) + 8px); }
+  main:has(.planner) #map .maplibregl-ctrl-top-right { bottom:calc(var(--controls) + var(--sheet-height) + 62px); }
+  main:not(:has(.pick,.planner)) .console { left:10px; margin:0; width:min(448px,calc(100vw - 82px)); padding:8px; }
+}
+@media(max-width:740px) {
+  .planner button { margin:1px 0; }
+  .planner header { margin-bottom:4px; font-size:14px; }
+  .planner small { margin:3px 0; }
+  .planner .route-start { position:sticky; bottom:0; }
+}

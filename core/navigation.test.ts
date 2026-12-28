@@ -7,7 +7,12 @@ import { encode } from './progress.ts'
 
 const start:Point = [0,0], end:Point = [.01,.02]
 const feature = {geometry:{coordinates:[start,end]}, properties:{summary:{distance:2400,duration:600}}}
-const mock:Transport = async()=>({status:200,data:{features:[feature,feature,feature,feature]}})
+const mock:Transport = async()=>({status:200,data:{features:[
+  feature,feature,
+  {...feature,geometry:{coordinates:[start,[.00501,.01],end]}},
+  {...feature,geometry:{coordinates:[start,[.01,0],end]}},
+  {...feature,geometry:{coordinates:[start,[0,.02],end]}},
+]}})
 
 test('search requires three characters and biases geocoding toward the player',async()=>{
   assert.equal(searchable('  ab '),false)
@@ -33,7 +38,9 @@ test('all profiles preview up to three routes without exploring or changing rewa
       assert.equal(body?.alternative_routes?.target_count,3)
       return mock(path,body)
     },start,end,mode)
-    assert.equal(items?.length,3)
+    assert.deepEqual(items?.map(r=>r.path),[
+      [start,end],[start,[.01,0],end],[start,[0,.02],end],
+    ])
     assert.deepEqual(preview(items![1],1000),{duration:'10 min',length:'2.4 km',arrival:601000})
     assert.equal(encode(visited),saved)
   }
@@ -58,4 +65,9 @@ test('empty responses, routing errors, timeouts and rate limits stay distinct',a
   assert.match(failure(400,2010),/No route/)
   const limited:Transport = async()=>({status:429,data:{}})
   assert.match((await plan(limited,start,end,'Driving')).message!,/limit reached/)
+})
+
+test('duplicate shapes never pad a single option',async()=>{
+  const send:Transport = async()=>({status:200,data:{features:[feature,feature,feature]}})
+  assert.equal((await plan(send,start,end,'Driving')).items?.length,1)
 })

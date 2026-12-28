@@ -252,7 +252,8 @@ function App() {
   return <main>
     <div id="map" ref={container} aria-label="Exploration map" />
     <Navigation scene={scene} planning={planning} ready={hasFix && !mapStatus && !mapError}/>
-    <header className="hud">
+    <button className="hud" aria-label={`Open profile, level ${stats.level}`}
+      onClick={()=>document.querySelector<HTMLDialogElement>('dialog.profile')?.showModal()}>
       <Crest/>
       <div className="identity"><h1>Sidequest</h1>
         <div className="rank">LVL {stats.level}<progress aria-label="Level progress" max={stats.step} value={stats.within}/></div>
@@ -260,7 +261,7 @@ function App() {
       <div className="score"><b>{count}</b>Hexes</div>
       <div className="score"><b>{stats.xp}</b>XP</div>
       <div className="score"><b>{stats.respect}</b>RP</div>
-    </header>
+    </button>
     <button className="locate" aria-label="Recentre" title="Recentre" disabled={!hasFix} onClick={() => player.current?.recentre()}><Icon name="locate"/></button>
     <div className="console">
       {import.meta.env.DEV && <details className="sim-tools"><summary>Simulator</summary><div className="dev">

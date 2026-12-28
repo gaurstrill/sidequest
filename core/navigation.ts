@@ -69,6 +69,32 @@ export async function lookup(send:Transport, text:string, near:Point) {
   return {status, items:items.slice(0,config.results)}
 }
 
+// Sample at equal fractions of travelled length, independent of vertex density.
+function sample(path:Point[]):Point[] {
+  const lengths = [0]
+  for (let i=1;i<path.length;i++) lengths.push(lengths[i-1]+distance(path[i-1],path[i]))
+  let j = 1
+  return Array.from({length:config.shapeSamples},(_,i)=>{
+    const at = lengths[lengths.length-1]*i/(config.shapeSamples-1)
+    while (j<path.length-1 && lengths[j]<at) j++
+    const t = (at-lengths[j-1])/(lengths[j]-lengths[j-1] || 1)
+    const [x,y] = path[j-1]
+    return [x+(path[j][0]-x)*t,y+(path[j][1]-y)*t]
+  })
+}
+
+export function distinctRoutes(routes:Route[]) {
+  const shapes:Point[][] = []
+  return routes.filter(route=>{
+    const points = sample(route.path)
+    const duplicate = shapes.some(other=>points.filter((p,i)=>
+      distance(p,other[i]) <= config.shapeToleranceMetres
+    ).length >= config.shapeOverlap*points.length)
+    if (!duplicate) shapes.push(points)
+    return !duplicate
+  }).slice(0,config.maxRoutes)
+}
+
 export async function plan(send:Transport, start:Point, end:Point, mode:Mode) {
   const path = '/openrouteservice/v2/directions/' + config.profiles[mode] + '/geojson'
   const body = directions(start,end)
@@ -85,5 +111,5 @@ export async function plan(send:Transport, start:Point, end:Point, mode:Mode) {
         Number.isFinite(summary.distance) && Number.isFinite(summary.duration))
       items.push({path,metres:summary.distance,seconds:summary.duration})
   }
-  return {status,items:items.slice(0,config.maxRoutes)}
+  return {status,items:distinctRoutes(items)}
 }

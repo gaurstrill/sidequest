@@ -4,6 +4,7 @@ import { navigation as config } from '../../core/navigation.config'
 import { failure, preview, searchable, type Mode, type Place, type Provider, type Route } from '../../core/navigation'
 import type { Point } from '../../core/cells'
 import type { Location } from './fog'
+import { palette, previewTheme } from './routeTheme'
 import './navigation.css'
 
 async function request<T>(endpoint:string, parameters:object, signal:AbortSignal): Promise<T[]> {
@@ -39,11 +40,15 @@ function showRoutes(map:LibreMap, routes:Route[], selected:number) {
   if (!routes.length) return
   const label = map.getStyle().layers.find(l=>l.type==='symbol')?.id
   map.addSource(sourceId,{type:'geojson',data})
-  layers.forEach((id,i)=>map.addLayer({
-    id, type:'line', source:sourceId, filter:['==',['get','selected'],i===1],
-    layout:{'line-join':'round','line-cap':'round'},
-    paint:{'line-width':i ? 7 : 5,'line-color':i ? '#beff63' : '#d9b5ff','line-opacity':i ? 1 : .72},
-  },label))
+  layers.forEach((id,i)=>{
+    for (const outline of [true,false]) map.addLayer({
+      id:outline ? id+'-outline' : id, type:'line', source:sourceId,
+      filter:['==',['get','selected'],i===1],
+      layout:{'line-join':'round','line-cap':'round'},
+      paint:{'line-width':(i ? 7 : 5)+(outline ? 4 : 0),
+        'line-color':outline ? palette.road : i ? palette.selected : palette.other},
+    },label)
+  })
 }
 
 type Props = {
@@ -67,6 +72,15 @@ export function Navigation({scene,planning,ready,api=provider}:Props) {
   const [picking,setPicking] = useState(false)
   const panel = useRef<HTMLDivElement>(null)
   const pending = useRef<AbortController | null>(null)
+
+  useEffect(()=>{
+    const sheet = panel.current
+    const root = sheet?.parentElement
+    if (!sheet || !root) return
+    const observer = new ResizeObserver(()=>root.style.setProperty('--sheet-height',sheet.offsetHeight+'px'))
+    observer.observe(sheet)
+    return ()=>{ observer.disconnect(); root.style.removeProperty('--sheet-height') }
+  },[origin])
 
   function clear() {
     pending.current?.abort()
@@ -133,7 +147,7 @@ export function Navigation({scene,planning,ready,api=provider}:Props) {
   useEffect(()=>{
     const map = scene.current?.map
     if (!map || !destination) return
-    const marker = new Marker({color:'#ffb051'}).setLngLat(destination.point).addTo(map)
+    const marker = new Marker({color:palette.selected,scale:.8}).setLngLat(destination.point).addTo(map)
     return ()=>{ marker.remove() }
   },[scene,destination])
 
@@ -149,33 +163,59 @@ export function Navigation({scene,planning,ready,api=provider}:Props) {
     const camera = {center:map.getCenter(),zoom:map.getZoom(),bearing:map.getBearing()}
     const bounds = new LngLatBounds()
     for (const route of routes) for (const p of route.path) bounds.extend(p)
-    const height = map.getContainer().clientHeight
-    const bottom = Math.min(height*.6,(panel.current?.offsetHeight ?? 0)+70)
-    map.fitBounds(bounds,{padding:{top:Math.min(125,height*.24),left:32,right:85,bottom},duration:0,maxZoom:17})
+    const restore = previewTheme(map)
+    if (origin) bounds.extend(origin)
+    if (destination) bounds.extend(destination.point)
+    const fit = ()=>{
+      const box = panel.current?.getBoundingClientRect()
+      if (!box) return
+      const phone = box.top > 100
+      const height = map.getContainer().clientHeight
+      const padding = {
+        top:phone ? 116 : 138, left:phone ? 28 : box.right+32, right:84,
+        bottom:phone ? height-box.top+28 : 62,
+      }
+      map.fitBounds(bounds,{padding,duration:0,maxZoom:17})
+    }
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(map.getContainer())
+    if (panel.current) observer.observe(panel.current)
     const timer = window.setInterval(()=>setNow(Date.now()),config.etaRefreshMs)
     return ()=>{
+      observer.disconnect()
+      restore()
       clearInterval(timer)
       if (map.getSource(sourceId)) {
         showRoutes(map,[],0)
         map.jumpTo(camera)
       }
     }
-  },[scene,routes])
+  },[scene,routes,origin,destination])
 
-  if (!origin) return <button className="plan-open" disabled={!ready} title={ready?'Find a destination':'Start exploring to get a location'}
-    onClick={()=>{
-      const point = scene.current?.location?.point
-      if (!point) return
-      planning.current = true
-      setOrigin(point)
-    }}>↗ Plan route</button>
+  function open() {
+    const point = scene.current?.location?.point
+    if (!point || origin) return
+    planning.current = true
+    setOrigin(point)
+  }
 
-  return <div className="planner" ref={panel} aria-label="Route preview">
-    <header><b>{picking ? 'Tap a destination on the map' : destination?.name ?? 'Where to?'}</b>
-      <button onClick={close}>Close</button></header>
+  return <>
+    <div className="route-search">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/>
+      </svg>
+      <input type="search" aria-label="Search near player" disabled={!ready}
+        placeholder={ready?'Search nearby':'Start exploring to search'}
+        value={destination?.name ?? query} maxLength={config.maximumQuery}
+        onFocus={e=>{open();e.target.select()}} onClick={open}
+        onKeyDown={e=>{if (e.key==='Escape') close()}}
+        onChange={e=>{open();clear();setPicking(false);setDestination(undefined);setQuery(e.target.value)}}/>
+      {origin && <button aria-label="Close route planner" onClick={close}>×</button>}
+    </div>
+    {origin && <div className="planner" style={{'--route-blue':palette.selected} as React.CSSProperties} ref={panel} aria-label="Route preview">
+    <header><b>{picking ? 'Tap a destination on the map' : destination?.name ?? 'Where to?'}</b></header>
     {!picking && <>
-      {!destination && <input type="search" aria-label="Search near player" placeholder="Search nearby · 3+ characters"
-        value={query} maxLength={config.maximumQuery} onChange={e=>{clear();setQuery(e.target.value)}}/>}
       <nav>
         {destination && <button onClick={()=>{clear();setDestination(undefined)}}>Change place</button>}
         <button onClick={()=>{clear();setDestination(undefined);setPicking(true)}}>Pick on map</button>
@@ -185,7 +225,7 @@ export function Navigation({scene,planning,ready,api=provider}:Props) {
         <button key={m} aria-pressed={mode===m} onClick={()=>{if(mode!==m){clear();setMode(m)}}}>{m}</button>)}</nav>}
       {message && <div role="status">{message} {!message.endsWith('…') &&
         <button onClick={()=>{clear();setRetry(n=>n+1)}}>Retry</button>}</div>}
-      {!!routes.length && <small>Without live traffic</small>}
+      {!!routes.length && <small>Without live traffic · may take longer</small>}
       {routes.map((route,i)=>{
         const info = preview(route,now)
         return <button className="option" key={i} aria-pressed={i===selected} onClick={()=>setSelected(i)}>
@@ -193,7 +233,9 @@ export function Navigation({scene,planning,ready,api=provider}:Props) {
           <span>Arrive {new Date(info.arrival).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</span>
         </button>
       })}
+      {!!routes.length && <button className="route-start" disabled title="Turn-by-turn guidance is coming in Part B">Start</button>}
     </>}
     <small>© <a href="https://openrouteservice.org/" target="_blank" rel="noreferrer">openrouteservice.org</a> by HeiGIT | Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a></small>
-  </div>
+  </div>}
+  </>
 }
