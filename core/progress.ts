@@ -1,8 +1,9 @@
-import type { Journal } from './missions.ts'
+import { cleanQuest, update, type Journal } from './missions.ts'
 import { validHex } from './cells.ts'
 import { badges, progression } from './rewards.config.ts'
 
-export const progressKey = 'sidequest.progress.v2'
+export const legacyKey = 'sidequest.progress.v2'
+export const progressKey = 'sidequest.progress.v3'
 export const explorationXP = (count: number) => count * progression.xpPerHex
 
 export function profile(hexes: number, respect: number) {
@@ -19,7 +20,7 @@ export function profile(hexes: number, respect: number) {
 
 export function unlocks(before: ReturnType<typeof profile>, after: ReturnType<typeof profile>) {
   const messages: string[] = []
-  if (after.respect > before.respect) messages.push(`Mission complete! +${after.respect - before.respect} Respect Points`)
+  if (after.respect > before.respect) messages.push(`Quest passed! +${after.respect - before.respect} Respect Points`)
   if (after.xp > before.xp) messages.push(`+${after.xp - before.xp} Exploration XP`)
   if (after.level > before.level) messages.push(`Level ${after.level} reached`)
   for (const badge of after.collection) {
@@ -34,7 +35,7 @@ export function encode(ids: Iterable<string>, journal: Journal = { missions: [],
   const hexes = [...new Set(ids)].sort()
   const { level, collection } = profile(hexes.length, journal.respect)
   return JSON.stringify({ hexes, level, badges: collection.filter(b => b.earned).map(b => b.id),
-    missions: journal.missions, respect: journal.respect })
+    missions: journal.missions.map(cleanQuest), respect: journal.respect })
 }
 
 export function decode(raw: string | null): Set<string> {
@@ -45,7 +46,13 @@ export function decode(raw: string | null): Set<string> {
 export function readJournal(raw: string | null): Journal {
   const data = raw && JSON.parse(raw)
   return {
-    missions: Array.isArray(data?.missions) ? data.missions : [],
+    missions: Array.isArray(data?.missions) ? data.missions.map(cleanQuest) : [],
     respect: Number.isSafeInteger(data?.respect) ? data.respect : 0,
   }
+}
+
+
+export function migrateProgress(raw:string|null,now:number) {
+  const journal=update(readJournal(raw),{kind:'tick'},now)
+  return encode(decode(raw),journal)
 }

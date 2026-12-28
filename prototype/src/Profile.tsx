@@ -46,7 +46,7 @@ export function Profile({ count, respect, award, reset }: Props) {
         <div>Exploration XP<b>{p.xp}</b></div>
         <div>Respect Points<b>{respect}</b></div>
       </div>
-      <p>Each new hex earns {progression.xpPerHex} XP. Visit missions earn {rewards.visit} RP, exploration missions earn {rewards.explore} RP, and manual missions earn {rewards.manual} RP. Gain a level every {p.step} points from XP and RP combined.</p>
+      <p>Each new hex earns {progression.xpPerHex} XP. Visit missions earn {rewards.visit} RP, Explore quests earn {rewards.explore} RP, and manual missions earn {rewards.manual} RP. Gain a level every {p.step} points from XP and RP combined.</p>
       <h3>Badges <small>{earned} of {p.collection.length} earned</small></h3>
       <ul>{p.collection.map(b => <li key={b.id} className={b.earned ? 'earned' : ''}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d={symbols[b.id]}/></svg>

@@ -1,4 +1,4 @@
-import { latLngToCell, cellToBoundary, isValidCell, getResolution, gridDisk, polygonToCells, greatCircleDistance, UNITS } from 'h3-js'
+import { latLngToCell, cellToLatLng, cellToBoundary, isValidCell, getResolution, gridDisk, polygonToCells, greatCircleDistance, UNITS } from 'h3-js'
 import { grid } from './grid.config.ts'
 
 export type Point = [number, number] // longitude, latitude
@@ -58,4 +58,9 @@ export function line(a: Point, b: Point) {
     pending.push(...neighbours(id,1))
   }
   return [...new Set([start,...hits.sort(([x],[y]) => x-y).map(([,id]) => id),end])]
+}
+
+export function centre(id:string):Point {
+  const [lat,lon]=cellToLatLng(id)
+  return [lon,lat]
 }

@@ -5,7 +5,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import './style.css'
 import { evaluate, type Tracking } from '../../core/accuracy'
 import { confirmation } from '../../core/accuracy.config'
-import { decode, encode, progressKey as key } from '../../core/progress'
+import { loadProgress } from './questStorage'
 import { explore, type Fix } from '../../core/exploration'
 import { attachFog, type Location } from './fog'
 
@@ -25,17 +25,6 @@ import './game.css'
 applyInterface()
 setWorkerUrl(workerUrl)
 
-function loadCells(): Set<string> {
-  try {
-    const raw = localStorage.getItem(key)
-    if (raw === null) {
-      localStorage.removeItem('sidequest.cells.z18.v1')
-      localStorage.setItem(key, encode([]))
-    }
-    return decode(raw)
-  } catch { return new Set() }
-}
-
 const unavailable = "Your device can't provide a location right now."
 
 function LastFix({ time }: { time: number }) {
@@ -49,13 +38,14 @@ function LastFix({ time }: { time: number }) {
 
 function App() {
   const container = useRef<HTMLDivElement>(null)
-  const [cells] = useState(loadCells)
+  const [initial] = useState(()=>loadProgress(()=>localStorage,Date.now()))
+  const {cells}=initial
   const [count, setCount] = useState(cells.size)
   const [active, setActive] = useState(true)
   const [simulate, setSimulate] = useState(false)
   const [status, setStatus] = useState('Finding your location…')
-  const [saved, setSaved] = useState(true)
-  const model = useJournal(cells, setSaved)
+  const [saved, setSaved] = useState(initial.saved)
+  const model = useJournal(cells, setSaved, initial.journal)
   const [hasFix, setHasFix] = useState(false)
   const [quality, setQuality] = useState('Accuracy pending')
   const [retained, setRetained] = useState<number>()
@@ -180,7 +170,7 @@ function App() {
         view.fog?.reveal(added)
         setCount(cells.size)
       }
-      model.dispatch({kind:'reading', point:[longitude,latitude], visit:result.visit, newHexes:added.length})
+      model.dispatch({kind:'reading', point:[longitude,latitude], visit:result.visit, newHexes:added.length, added})
     }
 
     if (import.meta.env.DEV && simulate) {
@@ -305,7 +295,7 @@ function App() {
       </div>
       <div className="dock">
       <Profile count={count} respect={model.journal.respect} award={model.award} reset={() => {
-          if (!window.confirm('Delete explored hexes, missions, XP, Respect Points and badges on this device? This cannot be undone.')) return
+          if (!window.confirm('Delete explored hexes, quests, XP, Respect Points and badges on this device? This cannot be undone.')) return
           setActive(false)
           setSimulate(false)
           setStatus('Exploration paused.')
@@ -320,7 +310,7 @@ function App() {
         if (active) setStatus('Exploration paused.')
         setActive(!active)
       }}><Icon name={active || simulate ? 'pause' : 'play'}/>{active ? 'Pause' : simulate ? 'Exit sim' : 'Resume'}</button>
-        <Missions model={model} scene={scene}/>
+        <Missions model={model} scene={scene} ready={!mapStatus && !mapError}/>
       </div>
     </div>
   </main>
