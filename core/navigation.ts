@@ -47,27 +47,30 @@ export function preview(route: Route, now: number) {
 // Only the fields needed by the map leave the proxy. Never forward upstream
 // metadata, request URLs, headers or diagnostic text.
 type Feature = { geometry?: { coordinates?: unknown }, properties?: {
-  label?: string, summary?: { distance: number, duration: number }
+  name?:string, street?:string, housenumber?:string, city?:string, state?:string, country?:string, summary?: { distance: number, duration: number }
 } }
 type Reply = { features?: Feature[], error?: {code?: number} }
 export type Transport = (path:string, body?:ReturnType<typeof directions>) => Promise<{status:number, data:Reply}>
 
 export async function lookup(send:Transport, text:string, near:Point) {
-  const query = new URLSearchParams({text:text.trim(), 'focus.point.lon':String(near[0]),
-    'focus.point.lat':String(near[1]), size:String(config.results)})
-  const {status,data} = await send('/geocode/search?' + query)
+  const query = new URLSearchParams({q:text.trim(), 'lon':String(near[0]),
+    'lat':String(near[1]), limit:String(config.results)})
+  const {status,data} = await send('/photon/v1/api?' + query)
   if (status !== 200) return {status, message:failure(status,data.error?.code)}
   const items: Place[] = []
   for (const feature of data.features ?? []) {
-    const name = feature.properties?.label
+    const p = feature.properties
+    const address = [p?.housenumber,p?.street].filter(Boolean).join(' ')
+    const parts = [p?.name,address,p?.city,p?.state,p?.country]
+    const name = [...new Set(parts.filter(part=>typeof part==='string' && part))].join(', ')
     const point = feature.geometry?.coordinates
-    if (typeof name === 'string' && isPoint(point)) items.push({name,point})
+    if (name && isPoint(point)) items.push({name,point})
   }
   return {status, items:items.slice(0,config.results)}
 }
 
 export async function plan(send:Transport, start:Point, end:Point, mode:Mode) {
-  const path = '/v2/directions/' + config.profiles[mode] + '/geojson'
+  const path = '/openrouteservice/v2/directions/' + config.profiles[mode] + '/geojson'
   const body = directions(start,end)
   let reply = await send(path,body)
   if (body.alternative_routes && reply.data.error?.code === 2004)

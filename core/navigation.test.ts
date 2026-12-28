@@ -14,13 +14,14 @@ test('search requires three characters and biases geocoding toward the player',a
   assert.ok(searchable('abc'))
   assert.equal(navigation.debounceMs,400)
   const result = await lookup(async path=>{
+    assert.ok(path.startsWith('/photon/v1/api?'))
     const params = new URL(path,'https://example.invalid').searchParams
-    assert.equal(params.get('text'),'A & B')
-    assert.equal(params.get('focus.point.lon'),'0.01')
-    assert.equal(params.get('focus.point.lat'),'0.02')
-    return {status:200,data:{features:[{geometry:{coordinates:start},properties:{label:'Test park'}}]}}
+    assert.equal(params.get('q'),'A & B')
+    assert.equal(params.get('lon'),'0.01')
+    assert.equal(params.get('lat'),'0.02')
+    return {status:200,data:{features:[{geometry:{coordinates:start},properties:{name:'Test park',city:'West'}}]}}
   },'A & B',end)
-  assert.deepEqual(result.items,[{name:'Test park',point:start}])
+  assert.deepEqual(result.items,[{name:'Test park, West',point:start}])
 })
 
 test('all profiles preview up to three routes without exploring or changing rewards', async()=>{
@@ -28,7 +29,7 @@ test('all profiles preview up to three routes without exploring or changing rewa
   const saved = encode(visited)
   for (const mode of ['Driving','Walking','Cycling'] as const) {
     const {items} = await plan(async(path,body)=>{
-      assert.ok(path.endsWith('/'+navigation.profiles[mode]+'/geojson'))
+      assert.equal(path,'/openrouteservice/v2/directions/'+navigation.profiles[mode]+'/geojson')
       assert.equal(body?.alternative_routes?.target_count,3)
       return mock(path,body)
     },start,end,mode)

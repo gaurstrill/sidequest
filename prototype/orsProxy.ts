@@ -30,7 +30,7 @@ export function orsProxy(): Plugin {
         res.once('close',()=>controller.abort())
         const timeout = setTimeout(()=>controller.abort(),navigation.requestTimeoutMs)
         const send: Transport = async (path,body) => {
-          const upstream = await fetch('https://api.openrouteservice.org'+path,{
+          const upstream = await fetch('https://api.heigit.org'+path,{
             method:body?'POST':'GET', redirect:'error', signal:controller.signal,
             headers:{Authorization:key!, 'Content-Type':'application/json'},
             body:body ? JSON.stringify(body) : undefined,
