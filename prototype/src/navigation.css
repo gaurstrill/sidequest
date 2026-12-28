@@ -6,7 +6,7 @@ main { --bar-top:calc(14px + env(safe-area-inset-top)); --controls:calc(46px + e
 .route-search { top:var(--bar-top); height:56px; display:flex; align-items:center; gap:10px; padding:5px 6px 5px 16px; }
 .route-search input { background:transparent; border:none; min-width:0; flex:1; font:500 16px system-ui; color:inherit; height:42px; }
 .route-search input::placeholder,.planner small,.planner a { color:var(--muted); }
-.route-search button { width:44px; height:44px; padding:0; font-size:26px; background:#263c58; }
+.route-search button { width:44px; height:44px; padding:0; font-size:26px; background:var(--control); }
 main .hud { top:var(--bar-top); left:auto; right:16px; width:min(408px,calc(100vw - 428px)); text-align:left; }
 main .hud:hover { background:var(--panel); }
 main:has(.pick) .route-search,main:has(.planner) .console:not(:has(dialog[open])) { display:none; }
@@ -17,9 +17,9 @@ main #map .maplibregl-ctrl-top-right { top:auto; bottom:calc(var(--controls) + 5
 .planner { top:calc(var(--bar-top) + 66px); max-height:calc(100dvh - var(--bar-top) - 112px); overflow:auto; padding:14px; }
 .planner nav,.planner .option { display:flex; gap:6px; align-items:center; justify-content:space-between; }
 .planner header { margin:0 3px 8px; font-size:16px; overflow-wrap:anywhere; }
-.planner button { background:#263c58; color:white; font:650 14px system-ui; padding:8px; min-height:44px; margin:3px 0; }
+.planner button { background:var(--control); color:var(--white); font:650 14px system-ui; padding:8px; min-height:44px; margin:3px 0; }
 .planner small { display:block; margin:6px 0 3px; font-size:11px; }
-.planner [aria-pressed=true] { background:var(--route-blue); }
+.planner [aria-pressed=true] { background:var(--selected); }
 .planner .place { text-align:left; }
 .planner .option { font-size:13px; }
 .planner .route-start { background:var(--grass); color:var(--ink); min-height:48px; font-size:17px; cursor:pointer; }

@@ -44,7 +44,7 @@ function match(c:Course,p:Point) {
 
 export function begin(route:Route,lastRequest=-Infinity) {
   return {course:course(route),along:0,off:0,lastRequest,arrived:false,paused:'',
-    latest:-Infinity,precise:false}
+    latest:-Infinity,precise:false, pinDistance:undefined as number|undefined}
 }
 export type Guidance = ReturnType<typeof begin>
 export function advance(g:Guidance,fix:Reading,mode:Mode,end:Point):Guidance {
@@ -54,7 +54,8 @@ export function advance(g:Guidance,fix:Reading,mode:Mode,end:Point):Guidance {
   const next={...g,latest:fix.time,precise,paused:'',off:0}
   if (!rule || rule.position==='provisional' || rule.position==='hidden')
     return {...next,paused:rule ? rule.level+' GPS accuracy · Turns paused until accuracy improves.' : 'GPS unavailable · Turns paused.'}
-  if (precise && distance(fix.point,end)<=config.arrivalMetres) return {...next,arrived:true}
+  next.pinDistance=distance(fix.point,end)
+  if (precise && next.pinDistance<=config.arrivalMetres) return {...next,arrived:true}
   const {gap,along}=match(g.course,fix.point)
   if (gap>config.offRouteMetres[mode]) return {...next,off:precise ? g.off+1 : 0}
   return {...next,along:Math.max(g.along,along)}
@@ -63,16 +64,18 @@ export function canReroute(g:Guidance,now:number) {
   return g.precise && !g.arrived && g.off>=config.rerouteReadings && now-g.lastRequest>=config.rerouteWaitMs
 }
 
-export function guidanceInfo({course:c,along}:Guidance) {
+export function guidanceInfo({course:c,along,pinDistance}:Guidance) {
   const {steps,lengths,total}=c
   const index=steps.findIndex(s=>lengths[s.index]>along)
   const turn=index<0 ? steps.length-1 : index
-  const metres=Math.max(0,total-along)
+  // ORS stops on a routable road. A dropped pin may be beyond that road.
+  const atRoadEnd=along>=total && pinDistance!==undefined && pinDistance>config.arrivalMetres
+  const metres=atRoadEnd ? pinDistance : Math.max(0,total-along)
   const toTurn=Math.max(0,(lengths[steps[turn]?.index] ?? total)-along)
   const current=steps[turn-1]
   const remaining=current ? current.seconds*toTurn/(lengths[steps[turn].index]-lengths[current.index] || 1)
     + steps.slice(turn).reduce((n,s)=>n+s.seconds,0) : 0
-  return {turn,toTurn,metres,seconds:remaining || c.route.seconds*metres/(total || 1)}
+  return {turn,toTurn,metres,atRoadEnd,seconds:remaining || c.route.seconds*metres/(total || 1)}
 }
 
 export function simulatePoint(c:Course,along:number,speed:number,wrong:boolean):Point {
@@ -82,4 +85,16 @@ export function simulatePoint(c:Course,along:number,speed:number,wrong:boolean):
   const angle=(bearing(p,next)+90)*rad
   const delta=config.detourMetres/distance([0,0],[0,1])
   return [p[0]+delta*Math.sin(angle)/Math.cos(p[1]*rad),p[1]+delta*Math.cos(angle)]
+}
+
+
+// Only the simulator moves beyond the provider geometry. Guidance never
+// appends an invented road segment or treats the snapped endpoint as arrival.
+export function simulatedFix(g:Guidance,speed:number,wrong:boolean,latest:Point|undefined,end:Point):Point {
+  if (!wrong && latest && g.along>=g.course.total) {
+    const gap=distance(latest,end)
+    const step=speed/3.6*config.simulationMs/1000
+    return gap<=step ? end : interpolate(latest,end,step/gap)
+  }
+  return simulatePoint(g.course,g.along,speed,wrong)
 }

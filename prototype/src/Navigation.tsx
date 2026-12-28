@@ -47,7 +47,7 @@ function showRoutes(map:LibreMap, routes:Route[], selected:number) {
       filter:['==',['get','selected'],i===1],
       layout:{'line-join':'round','line-cap':'round'},
       paint:{'line-width':(i ? 7 : 5)+(outline ? 4 : 0),
-        'line-color':outline ? palette.road : i ? palette.selected : palette.other},
+        'line-color':outline ? palette.white : i ? palette.selected : palette.other},
     },label)
   })
 }
@@ -152,6 +152,7 @@ export function Navigation({scene,planning,ready,feed,speed,api=provider}:Props)
     const map = scene.current?.map
     if (!map || !destination) return
     const marker = new Marker({color:palette.selected,scale:.8}).setLngLat(destination.point).addTo(map)
+    marker.getElement().classList.add('preview-pin')
     return ()=>{ marker.remove() }
   },[scene,destination])
 
@@ -213,14 +214,14 @@ export function Navigation({scene,planning,ready,feed,speed,api=provider}:Props)
         <circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/>
       </svg>
       <input type="search" aria-label="Search near player" disabled={!ready}
-        placeholder={ready?'Search nearby':'Start exploring to search'}
+        placeholder={ready?'Search nearby':'Location needed to search'}
         value={destination?.name ?? query} maxLength={config.maximumQuery}
         onFocus={e=>{open();e.target.select()}} onClick={open}
         onKeyDown={e=>{if (e.key==='Escape') close()}}
         onChange={e=>{open();clear();setPicking(false);setDestination(undefined);setQuery(e.target.value)}}/>
       {origin && <button aria-label="Close route planner" onClick={close}>×</button>}
     </div>
-    {origin && <div className="planner" style={{'--route-blue':palette.selected} as React.CSSProperties} ref={panel} aria-label="Route preview">
+    {origin && <div className="planner" ref={panel} aria-label="Route preview">
     <header><b>{picking ? 'Tap a destination on the map' : destination?.name ?? 'Where to?'}</b></header>
     {!picking && <>
       <nav>

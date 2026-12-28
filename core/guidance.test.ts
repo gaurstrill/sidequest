@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { advance, begin, canReroute, guidanceInfo, simulatePoint } from './guidance.ts'
+import { advance, begin, canReroute, guidanceInfo, simulatedFix, simulatePoint } from './guidance.ts'
 import { plan, type Route } from './navigation.ts'
 import { cell, type Point } from './cells.ts'
 import { evaluate } from './accuracy.ts'
@@ -77,4 +77,15 @@ test('drive, take a wrong turn, reroute and arrive with raw exploration intact',
   assert.ok(earned>1)
   g=begin(route)
   assert.equal(visited.size,earned)
+})
+
+test('a road ending 40 m short of the pin does not strand simulated GPS or grant early arrival',()=>{
+  const pin:Point=[end[0],end[1]+.00036]
+  const g=advance(begin(route),reading(end,1),'Driving',pin)
+  assert.equal(g.arrived,false)
+  assert.equal(guidanceInfo(g).atRoadEnd,true)
+  assert.equal(Math.round(guidanceInfo(g).metres),40)
+  const p=simulatedFix(g,60,false,end,pin)
+  assert.equal(advance(g,reading(p,2,135),'Driving',pin).arrived,false)
+  assert.ok(advance(g,reading(p,2,10),'Driving',pin).arrived)
 })

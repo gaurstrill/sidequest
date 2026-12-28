@@ -13,18 +13,18 @@ main:has(.guiding) :is(.console,.hud) { display:none; }
 .guiding a { color:inherit; }
 .turn-banner small { margin-top:6px; }
 .guiding dialog { max-height:78dvh; }
-.guiding dialog::backdrop { background:#071321ab; }
+.guiding dialog::backdrop { background:var(--stepBackdrop); }
 .guiding li { padding:10px 0; }
 .guiding li[aria-current] { color:var(--grass); font-weight:800; }
 .guiding .trip-footer { bottom:var(--controls); }
-.trip-footer button,.guiding dialog button { background:#30455e; width:auto; min-height:44px; }
+.trip-footer button,.guiding dialog button { background:var(--stepButton); width:auto; min-height:44px; }
 .trip-footer button:disabled { opacity:.5; }
 .trip-stats,.drive-tools { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:7px; }
 .trip-stats { font-size:16px; font-weight:800; }
-.trip-stats button { background:#be3447; padding:12px 17px; }
+.trip-stats button { background:var(--stop); padding:12px 17px; }
 .drive-tools button { flex:1; font-size:13px; }
 .drive-tools [aria-pressed=true] { color:var(--grass); }
-.trip-footer [role] { color:#ffdc93; margin-bottom:8px; }
+.trip-footer [role] { color:var(--notice); margin-bottom:8px; }
 @media(max-width:620px) {
   main:has(.guiding) .locate { bottom:calc(var(--controls) + var(--footer-height,180px) + 8px); }
   main:has(.guiding) #map .maplibregl-ctrl-top-right { bottom:calc(var(--controls) + var(--footer-height,180px) + 62px); }

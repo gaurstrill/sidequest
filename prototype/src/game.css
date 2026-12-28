@@ -1,12 +1,11 @@
 :root {
-  --ink:#0c182b; --panel:#111f35; --edge:#384e68; --grass:#baff71; --ice:#8fe5ed;
-  --text:#f5f8ff; --muted:#bacce0; --shadow:0 8px 22px #04102050;
+  --shadow:0 8px 22px var(--shadowColor);
   font:15px/1.4 system-ui,sans-serif;
 }
 body { background:var(--ink); }
-button:focus-visible, summary:focus-visible { outline:3px solid #ffaa58; outline-offset:2px; }
+button:focus-visible, summary:focus-visible { outline:3px solid var(--focus); outline-offset:2px; }
 .hud,.console,.locate,.sim-tools summary {
-  position:fixed; color:var(--text); background:#0d1b30fa; border:1px solid var(--edge);
+  position:fixed; color:var(--text); background:var(--surface); border:1px solid var(--edge);
   box-sizing:border-box; box-shadow:var(--shadow);
 }
 .hud,.console {
@@ -20,28 +19,28 @@ button:focus-visible, summary:focus-visible { outline:3px solid #ffaa58; outline
 .identity h1 { margin:0; font:italic 1000 20px/1.1 system-ui; letter-spacing:-.9px; text-transform:uppercase; }
 .score,.rank { font:700 11px/1.2 ui-monospace,monospace; text-transform:uppercase; letter-spacing:.04em; }
 .rank { display:flex; align-items:center; gap:7px; margin-top:6px; color:var(--grass); }
-.rank progress { appearance:none; border:0; background:#354762; width:54px; height:5px; border-radius:6px; overflow:hidden; }
-.rank progress::-webkit-progress-bar { background:#354762; }
+.rank progress { appearance:none; border:0; background:var(--track); width:54px; height:5px; border-radius:6px; overflow:hidden; }
+.rank progress::-webkit-progress-bar { background:var(--track); }
 .rank progress::-webkit-progress-value { background:var(--grass); }
 .score { text-align:center; color:var(--muted); min-width:33px; }
 .score b { display:block; font:800 18px/1.4 system-ui; color:var(--text); }
 .score:nth-last-child(2) b { color:var(--ice); }
-.score:last-child b { color:#ffd174; }
+.score:last-child b { color:var(--respect); }
 .console { bottom:calc(40px + env(safe-area-inset-bottom)); padding:14px; }
 .readout { padding:0 5px 12px; max-height:24dvh; overflow:auto; }
 .readout .mode { margin:0; font-size:13px; color:var(--ice); }
-.mode::before { content:''; display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--ice); box-shadow:0 0 9px #71eafb9e; margin-right:8px; }
+.mode::before { content:''; display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--ice); box-shadow:0 0 9px var(--glow); margin-right:8px; }
 .readout p { color:var(--muted); font-size:13px; margin:4px 0 0; }
-.readout [role=alert] { color:#ffb096; }
+.readout [role=alert] { color:var(--alert); }
 .dock { display:grid; grid-template-columns:1fr 1.9fr 1fr; gap:8px; }
 .dock .profile-link,.dock .start,.dock .mission-launch button {
   display:flex; justify-content:center; align-items:center; gap:4px; border-radius:13px; margin:0;
-  background:#213551; color:var(--text); padding:8px 3px; flex-direction:column;
+  background:var(--dock); color:var(--text); padding:8px 3px; flex-direction:column;
   font:650 12px/1.25 system-ui; min-height:60px; box-shadow:none;
 }
 .dock .start { background:var(--grass); color:var(--ink); font-weight:850; font-size:14px; }
 .dock .mission-launch { position:static; width:auto; transform:none; }
-.mission-launch sup { color:var(--ink); position:absolute; top:4px; right:7px; border-radius:12px; padding:2px 5px; background:#ffd174; }
+.mission-launch sup { color:var(--ink); position:absolute; top:4px; right:7px; border-radius:12px; padding:2px 5px; background:var(--respect); }
 .dock .mission-launch button { position:relative; }
 .dock .mission-launch div { position:absolute; bottom:calc(100% + 8px); left:0; max-width:65%; background:var(--panel); color:var(--text); font-size:12px; }
 .sim-tools summary { position:absolute; bottom:calc(100% + 9px); right:0; padding:12px; border-radius:14px; font-size:13px; cursor:pointer; min-height:44px; }
@@ -49,35 +48,35 @@ button:focus-visible, summary:focus-visible { outline:3px solid #ffaa58; outline
 .sim-tools .dev { margin:0; max-height:23dvh; overflow:auto; }
 .dev label,.dev button { display:flex; gap:6px; align-items:center; min-height:44px; font-size:13px; }
 .dev input { width:20px; height:20px; accent-color:var(--grass); }
-.dev select,.dev button { color:var(--text); background:#233b58; border:0; border-radius:8px; min-height:44px; }
+.dev select,.dev button { color:var(--text); background:var(--tools); border:0; border-radius:8px; min-height:44px; }
 main:has(.pick) :is(.hud,.locate,.sim-tools,.readout,.profile-link,.start) { display:none; }
 main:has(.pick) .console { background:none; border:none; box-shadow:none; padding:0; }
 .locate { width:44px; height:44px; right:14px; top:calc(253px + env(safe-area-inset-top)); border-radius:14px; padding:10px; }
-.locate:disabled { color:#95abc2; cursor:default; }
+.locate:disabled { color:var(--disabled); cursor:default; }
 #map .maplibregl-ctrl-top-right { top:calc(92px + env(safe-area-inset-top)); right:4px; }
 #map .maplibregl-ctrl-group { border-radius:14px; background:var(--panel); box-shadow:var(--shadow); overflow:hidden; }
 #map .maplibregl-ctrl-group button { width:44px; height:44px; border-color:var(--edge); }
 #map .maplibregl-ctrl-icon { filter:invert(1); }
 #map .maplibregl-ctrl-bottom-right { bottom:env(safe-area-inset-bottom); }
-#map .maplibregl-ctrl-attrib { background:#0d1b30eb; color:#c5d7eb; font-size:11px; }
+#map .maplibregl-ctrl-attrib { background:var(--attribution); color:var(--credit); font-size:11px; }
 #map .maplibregl-ctrl-attrib a { color:inherit; }
 dialog.profile,dialog.missions { color-scheme:dark; background:var(--panel); color:var(--text); border:1px solid var(--edge); padding-bottom:calc(18px + env(safe-area-inset-bottom)); }
 dialog::backdrop { backdrop-filter:blur(4px); }
 dialog h2 { letter-spacing:-.04em; }
-dialog.profile .level-card { background:repeating-linear-gradient(120deg,transparent 0 17px,#ffffff06 17px 19px),#20455a; border:1px solid #407284; }
+dialog.profile .level-card { background:repeating-linear-gradient(120deg,transparent 0 17px,var(--stripe) 17px 19px),var(--levelCard); border:1px solid var(--levelEdge); }
 dialog.profile .level-card h2,dialog.profile .earned span,.missions .starter span { color:var(--grass); }
 dialog.profile .balances div,dialog.profile header button,dialog.missions :is(.quiet,[aria-pressed=false],.starter),dialog.missions form :is(input,select) {
-  background:#233753; color:var(--text); border-color:var(--edge);
+  background:var(--tile); color:var(--text); border-color:var(--edge);
 }
 dialog.profile .balances b { color:var(--ice); }
-dialog.profile .balances div:last-child b { color:#ffd174; }
+dialog.profile .balances div:last-child b { color:var(--respect); }
 dialog.profile li,dialog.missions article { border-color:var(--edge); }
 dialog.profile p,dialog.profile small,dialog.missions p,dialog.missions small { color:var(--muted); }
-dialog.profile li:not(.earned) svg { background:#293e59; color:#a2b5cb; }
-dialog.profile .wipe,dialog.missions footer button.quiet { color:#ffb3a2; background:#382937; }
+dialog.profile li:not(.earned) svg { background:var(--locked); color:var(--lockedText); }
+dialog.profile .wipe,dialog.missions footer button.quiet { color:var(--error); background:var(--danger); }
 dialog.missions .create { background:var(--panel); }
 dialog.missions button,.pick button,.readout button { color:var(--ink); background:var(--grass); }
-dialog.missions [role=alert] { color:#ffb3a2; }
+dialog.missions [role=alert] { color:var(--error); }
 dialog progress,dialog.missions input { accent-color:var(--grass); }
 button:active { filter:brightness(.86); }
 @media(max-width:370px) {
@@ -107,3 +106,40 @@ button:active { filter:brightness(.86); }
   .score { min-width:0; }
   .score b { font-size:clamp(14px,4vw,18px); }
 }
+
+/* Theme changes affect paint only. Map geometry and UI placement stay fixed. */
+@media (prefers-reduced-motion:no-preference) {
+  main :is(button,dialog,header,div,span,strong,small,b,p,path,summary,fieldset,li,input,select,g):not(.maplibregl-canvas-container) {
+    transition-property:background-color,color,border-color,fill,box-shadow,accent-color;
+    transition-duration:var(--theme-time);
+  }
+}
+.preview-pin svg > g > g:nth-child(2) { fill:var(--selected); }
+.guide-pin svg > g > g:nth-child(2) { fill:var(--route); }
+main:has(.guiding) .console:has(dialog.profile[open]),
+main:has(.guiding) .dock { display:contents; }
+main:has(.guiding) :is(.dock,.console)>:not(dialog,.dock) { display:none; }
+.trip-stats .trip-profile { display:grid; place-items:center; padding:0; width:42px; background:var(--stepButton); }
+.theme-switch { border:0; margin:12px 0; padding:0; display:flex; gap:8px; min-width:0; }
+.theme-switch legend { padding:0; font-weight:700; margin-bottom:6px; }
+.theme-switch button {
+  display:flex; flex:1; padding:8px; min-height:46px; justify-content:center; align-items:center;
+  gap:7px; background:var(--tile); color:var(--text); border:1px solid var(--controlEdge);
+}
+.theme-switch button[aria-pressed=true] { border-color:var(--grass); box-shadow:inset 0 0 0 1px var(--grass); }
+.theme-switch button[aria-pressed=true]::after { content:'✓'; color:var(--grass); }
+.theme-switch span { display:flex; border-radius:8px; padding:6px; gap:2px; }
+.theme-switch i { width:8px; height:13px; border-radius:4px; }
+[data-theme=Sunset] :is(.rank,.level-card) progress { appearance:none; border:0; border-radius:8px; overflow:hidden; background:var(--track); }
+[data-theme=Sunset] :is(.rank,.level-card) progress::-webkit-progress-bar { background:var(--track); }
+[data-theme=Sunset] :is(.rank,.level-card) progress::-webkit-progress-value { background:linear-gradient(90deg,var(--grass),var(--levelEnd)); }
+[data-theme=Sunset] :is(.rank,.level-card) progress::-moz-progress-bar { background:linear-gradient(90deg,var(--grass),var(--levelEnd)); }
+[data-theme=Sunset] :is(.planner button,.trip-footer button,.dock button,.dev select,.dev button,.profile header button,.missions .quiet,.sim-tools summary,.locate) {
+  outline:1px solid var(--controlEdge); outline-offset:-1px;
+}
+[data-theme=Sunset] :is(.planner [role=status],.readout [role=alert],.trip-footer [role=alert]) { color:var(--error); }
+[data-theme=Sunset] .player.approximate { border-color:var(--white); }
+
+[data-theme=Sunset] .pick { color:var(--text); }
+[data-theme=Sunset] .theme-switch button:focus-visible,
+[data-theme=Sunset] main :is(button,summary):focus-visible { outline:3px solid var(--focus); outline-offset:2px; }

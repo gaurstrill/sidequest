@@ -91,7 +91,7 @@ export function Missions({ model, scene }: {model: ReturnType<typeof useJournal>
   const visits = active.some(m => m.type === 'visit')
   const hint = position.point || position.reason
     ? 'Visit missions need Excellent or Good accuracy. The current reading cannot verify a visit.'
-    : 'Start exploring to verify visits with GPS.'
+    : 'A GPS fix is needed to verify visits.'
 
   useEffect(() => {
     const map = scene.current?.map

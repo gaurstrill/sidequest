@@ -3,8 +3,13 @@ import { boundary, visibleHexes, type Point } from '../../core/cells'
 import { fog } from '../../core/grid.config'
 import { opacity, shift } from '../../core/exploration'
 
+import { fadeMs, palette, subscribe } from './routeTheme'
+
 export type Location = { point: Point, accuracy: number }
-const colour = (alpha: number) => `rgba(8,19,42,${alpha})`
+
+function channels(hex:string) {
+  return hex.slice(1).match(/../g)!.map(pair=>parseInt(pair,16))
+}
 
 // Keep a north-up, overscanned texture. MapLibre handles bearing and subpixel
 // pans. Rebuild geometry only when the viewport leaves the buffer or IDs change.
@@ -16,6 +21,15 @@ export function attachFog(map: LibreMap, explored: Set<string>) {
   let location: Location | undefined
   let outlines = new Path2D(), holes = new Path2D()
   let frame = 0
+  let tint=channels(palette.fog), grid=channels(palette.hex)
+  let from=tint, oldGrid=grid, started=0, duration=0
+  const off=subscribe(()=>{
+    from=tint
+    oldGrid=grid
+    started=performance.now()
+    duration=fadeMs()
+    schedule()
+  })
   let center: World, span: number, zoom: number, size: number
   let coordinates: [Point,Point,Point,Point]
   let source: CanvasSource | undefined
@@ -56,6 +70,11 @@ export function attachFog(map: LibreMap, explored: Set<string>) {
   function paint() {
     frame = 0
     const now = performance.now()
+    const t=duration ? Math.min(1,(now-started)/duration) : 1
+    const mix=(start:number[],hex:string)=>channels(hex).map((v,i)=>start[i]+(v-start[i])*t)
+    tint=mix(from,palette.fog)
+    grid=mix(oldGrid,palette.hex)
+    const colour=(alpha:number)=>`rgba(${tint.join(',')},${alpha})`
     let expired = false
     for (const [id, start] of fades) {
       if (now - start >= fog.fadeMs) {
@@ -78,13 +97,13 @@ export function attachFog(map: LibreMap, explored: Set<string>) {
       ctx.fillStyle = g
     }
     ctx.fillRect(0,0,size,size)
-    ctx.strokeStyle = '#85cff53a'
+    ctx.strokeStyle = `rgba(${grid.slice(0,3).join(',')},${grid[3]/255})`
     ctx.lineWidth = .8
     ctx.stroke(outlines)
     // Fill all permanent holes in a single nonzero winding pass. Shared
     // edges cancel before antialiasing, avoiding fine lines between hexes.
     ctx.globalCompositeOperation = 'destination-out'
-    ctx.fillStyle = 'black'
+    ctx.fillStyle = palette.fog
     ctx.fill(holes)
     for (const [id, start] of fades) {
       const polygon = new Path2D()
@@ -95,7 +114,7 @@ export function attachFog(map: LibreMap, explored: Set<string>) {
     ctx.globalAlpha = 1
     ctx.globalCompositeOperation = 'source-over'
     source?.play()
-    if (fades.size) schedule()
+    if (fades.size || t<1) schedule()
   }
   function schedule() {
     if (!frame) frame = requestAnimationFrame(paint)
@@ -136,7 +155,7 @@ export function attachFog(map: LibreMap, explored: Set<string>) {
   map.on('move',update)
   map.on('resize',update)
   map.on('render', () => source?.pause())
-  map.on('remove', () => cancelAnimationFrame(frame))
+  map.on('remove', () => { off(); cancelAnimationFrame(frame) })
   return {
     locate(value?: Location) { location = value; schedule() },
     reveal(ids: string[]) {

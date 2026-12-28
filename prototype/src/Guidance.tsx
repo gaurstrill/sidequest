@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import type { GeoJSONSource, Map as LibreMap } from 'maplibre-gl'
+import { Marker, type GeoJSONSource, type Map as LibreMap } from 'maplibre-gl'
 import type { Point } from '../../core/cells'
-import { advance, bearing, begin, canReroute, guidanceInfo, position, simulatePoint, type Reading } from '../../core/guidance'
+import { advance, bearing, begin, canReroute, guidanceInfo, position, simulatedFix, type Reading } from '../../core/guidance'
 import { navigation as config } from '../../core/navigation.config'
 import { preview, type Mode, type Provider, type Route } from '../../core/navigation'
-import { guidanceTheme } from './routeTheme'
+import { guidanceTheme, palette } from './routeTheme'
+import { Icon } from './Field'
 import './guidance.css'
 
 export type Trip = {route:Route,mode:Mode,end:Point}
@@ -46,7 +47,7 @@ export function Guidance({trip,feed,map,api,speed,stop}:Props) {
   const footer=useRef<HTMLDivElement>(null)
   const list=useRef<HTMLDialogElement>(null)
   const {course,along,paused}=state
-  const {turn,toTurn,metres,seconds}=guidanceInfo(state)
+  const {turn,toTurn,metres,seconds,atRoadEnd}=guidanceInfo(state)
   const next=course.steps[turn], then=course.steps[turn+1]
   const info=preview({...course.route,metres,seconds},now)
   const eta=new Date(info.arrival).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})
@@ -63,6 +64,8 @@ export function Guidance({trip,feed,map,api,speed,stop}:Props) {
     const observer=new ResizeObserver(()=>root.style.setProperty('--footer-height',bar.offsetHeight+'px'))
     observer.observe(bar)
     const restore=guidanceTheme(map)
+    const pin=new Marker({color:palette.route,scale:.8}).setLngLat(trip.end).addTo(map)
+    pin.getElement().classList.add('guide-pin')
     const release=screenLock()
     const path=trip.route.path
     feed.guide?.(bearing(path[0],path[1]))
@@ -82,6 +85,7 @@ export function Guidance({trip,feed,map,api,speed,stop}:Props) {
       observer.disconnect()
       root.style.removeProperty('--footer-height')
       release()
+      pin.remove()
       restore()
       feed.guide?.()
     }
@@ -131,7 +135,7 @@ export function Guidance({trip,feed,map,api,speed,stop}:Props) {
     if (!running || !feed.simulate) return
     const timer=setInterval(()=>{
       const g=current.current
-      feed.simulate?.(simulatePoint(g.course,g.along,speed.current,wrong))
+      feed.simulate?.(simulatedFix(g,speed.current,wrong,feed.latest?.point,trip.end))
     },config.simulationMs)
     return ()=>clearInterval(timer)
   },[running,feed,speed,wrong])
@@ -139,8 +143,9 @@ export function Guidance({trip,feed,map,api,speed,stop}:Props) {
   return <div className="guiding">
     <button className="turn-banner" onClick={()=>list.current?.showModal()} aria-label="Show all steps">
       <span className="arrow" aria-hidden="true">{arrows[next.type] ?? '•'}</span>
-      <span><strong>{preview({...course.route,metres:toTurn},now).length}</strong>
-        <b>{next.instruction}</b>
+      <span><strong>{preview({...course.route,metres:atRoadEnd ? metres : toTurn},now).length}</strong>
+        <b>{atRoadEnd ? 'Road ends before the destination' : next.instruction}</b>
+        {atRoadEnd && <small>Straight-line distance to the pin</small>}
         {next.road && <span>{next.road}</span>}
         {then && <small>Then · {then.instruction}</small>}
       </span>
@@ -160,8 +165,11 @@ export function Guidance({trip,feed,map,api,speed,stop}:Props) {
         <button aria-pressed={wrong} onClick={()=>{setWrong(!wrong);setRunning(true)}}>{wrong?'Return':'Wrong turn'}</button>
       </div>}
       <div className="trip-stats">
-        <span>{eta}<small>Arrival</small></span>
-        <span>{info.duration}<small>Time left</small></span>
+        <button className="trip-profile" aria-label="Open profile" onClick={()=>document.querySelector<HTMLDialogElement>('dialog.profile')?.showModal()}>
+          <Icon name="profile"/>
+        </button>
+        <span>{atRoadEnd ? "—" : eta}<small>Arrival</small></span>
+        <span>{atRoadEnd ? "—" : info.duration}<small>Time left</small></span>
         <span>{info.length}<small>Distance left</small></span>
         <button onClick={stop}>Stop</button>
       </div>

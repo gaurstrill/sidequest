@@ -10,7 +10,8 @@ import { explore, type Fix } from '../../core/exploration'
 import { attachFog, type Location } from './fog'
 
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
-import { Crest, Icon, dusk } from './Field'
+import { applyInterface, attachTheme } from './routeTheme'
+import { Crest, Icon } from './Field'
 import { profile } from '../../core/progress'
 import { Profile } from './Profile'
 import { Missions, useJournal } from './Missions'
@@ -21,6 +22,7 @@ import { createPlayer } from './player'
 import './game.css'
 
 // Bundle the module worker explicitly so it survives Vite dependency optimisation.
+applyInterface()
 setWorkerUrl(workerUrl)
 
 function loadCells(): Set<string> {
@@ -49,9 +51,9 @@ function App() {
   const container = useRef<HTMLDivElement>(null)
   const [cells] = useState(loadCells)
   const [count, setCount] = useState(cells.size)
-  const [active, setActive] = useState(false)
+  const [active, setActive] = useState(true)
   const [simulate, setSimulate] = useState(false)
-  const [status, setStatus] = useState('Explore new hexes to lift the fog.')
+  const [status, setStatus] = useState('Finding your location…')
   const [saved, setSaved] = useState(true)
   const model = useJournal(cells, setSaved)
   const [hasFix, setHasFix] = useState(false)
@@ -102,7 +104,7 @@ function App() {
     const view: Scene = { map }
     scene.current = view
     map.once('style.load', () => {
-      dusk(map)
+      attachTheme(map)
       view.fog = attachFog(map, cells)
       view.fog.locate(view.location)
     })
@@ -274,9 +276,8 @@ function App() {
     <div className="console">
       {import.meta.env.DEV && <details className="sim-tools"><summary>Simulator</summary><div className="dev">
         <label><input type="checkbox" checked={simulate} onChange={event => {
-          setActive(false)
+          setActive(true)
           setSimulate(event.target.checked)
-          setStatus('Exploration paused.')
         }} /> Simulate GPS</label>
         {simulate && <>
           <label>Speed <select defaultValue={speed.current} onChange={event => {
@@ -315,10 +316,10 @@ function App() {
           model.dispatch({kind:'reset'})
         }}/>
       <button className="start" onClick={() => {
-        if (simulate) { setSimulate(false); setStatus('Exploration paused.'); return }
+        if (simulate) { setSimulate(false); return }
         if (active) setStatus('Exploration paused.')
         setActive(!active)
-      }}><Icon name={active || simulate ? 'pause' : 'play'}/>{active ? 'Pause' : simulate ? 'Exit sim' : 'Start exploring'}</button>
+      }}><Icon name={active || simulate ? 'pause' : 'play'}/>{active ? 'Pause' : simulate ? 'Exit sim' : 'Resume'}</button>
         <Missions model={model} scene={scene}/>
       </div>
     </div>

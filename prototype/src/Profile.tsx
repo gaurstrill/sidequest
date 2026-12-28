@@ -1,4 +1,5 @@
-import { useRef } from 'react'
+import { theme, themes, selectTheme, subscribe, type Theme } from './routeTheme'
+import { useRef, useSyncExternalStore } from 'react'
 import { profile } from '../../core/progress'
 import { progression, rewards } from '../../core/rewards.config'
 import { Icon } from './Field'
@@ -15,6 +16,7 @@ const symbols = {
 
 type Props = { count: number, respect: number, award?: string[], reset: () => void }
 export function Profile({ count, respect, award, reset }: Props) {
+  const selected = useSyncExternalStore(subscribe,()=>theme)
   const panel = useRef<HTMLDialogElement>(null)
   const p = profile(count,respect)
   const earned = p.collection.filter(b => b.earned).length
@@ -25,6 +27,16 @@ export function Profile({ count, respect, award, reset }: Props) {
     <dialog className="profile" ref={panel} aria-label="Profile">
       <Celebration award={award}/>
       <header><h2>Profile</h2><button onClick={() => panel.current?.close()}>Close</button></header>
+      <fieldset className="theme-switch"><legend>Theme</legend>
+        {(Object.keys(themes) as Theme[]).map(name=>{
+          const p=themes[name]
+          return <button key={name} type="button" aria-pressed={selected===name} onClick={()=>selectTheme(name)}>
+            <span aria-hidden="true" style={{background:p.surface}}>
+              {[p.grass,p.ice,p.respect].map(color=><i key={color} style={{background:color}}/>)}
+            </span>{name}
+          </button>
+        })}
+      </fieldset>
       <div className="level-card">
         <div><small>Hexes explored: {count}</small><h2>Level {p.level}</h2></div>
         <progress value={p.within} max={p.step} aria-label="Level progress"/>
