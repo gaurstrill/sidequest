@@ -5,6 +5,7 @@ import { failure, preview, searchable, type Mode, type Place, type Provider, typ
 import type { Point } from '../../core/cells'
 import type { Location } from './fog'
 import { palette, previewTheme } from './routeTheme'
+import { Guidance, type Feed, type Trip } from './Guidance'
 import './navigation.css'
 
 async function request<T>(endpoint:string, parameters:object, signal:AbortSignal): Promise<T[]> {
@@ -54,11 +55,14 @@ function showRoutes(map:LibreMap, routes:Route[], selected:number) {
 type Props = {
   scene: {current:{map:LibreMap,location?:Location}|null}
   planning: {current:boolean}
+  feed:{current:Feed}
+  speed:{current:number}
   ready:boolean
   api?:Provider
 }
 
-export function Navigation({scene,planning,ready,api=provider}:Props) {
+export function Navigation({scene,planning,ready,feed,speed,api=provider}:Props) {
+  const [trip,setTrip] = useState<Trip>()
   const [origin,setOrigin] = useState<Point>()
   const [query,setQuery] = useState('')
   const [places,setPlaces] = useState<Place[]>([])
@@ -193,6 +197,9 @@ export function Navigation({scene,planning,ready,api=provider}:Props) {
     }
   },[scene,routes,origin,destination])
 
+  if (trip && scene.current) return <Guidance trip={trip} map={scene.current.map}
+    api={api} feed={feed.current} speed={speed} stop={()=>setTrip(undefined)}/>
+
   function open() {
     const point = scene.current?.location?.point
     if (!point || origin) return
@@ -233,7 +240,12 @@ export function Navigation({scene,planning,ready,api=provider}:Props) {
           <span>Arrive {new Date(info.arrival).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</span>
         </button>
       })}
-      {!!routes.length && <button className="route-start" disabled title="Turn-by-turn guidance is coming in Part B">Start</button>}
+      {!!routes.length && <button className="route-start" disabled={!routes[selected]?.steps?.length}
+        onClick={()=>{
+          if (!destination) return
+          setTrip({route:routes[selected],mode,end:destination.point})
+          close()
+        }}>{routes[selected]?.steps?.length ? 'Start' : 'Directions unavailable'}</button>}
     </>}
     <small>© <a href="https://openrouteservice.org/" target="_blank" rel="noreferrer">openrouteservice.org</a> by HeiGIT | Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a></small>
   </div>}

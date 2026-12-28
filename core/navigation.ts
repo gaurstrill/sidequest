@@ -3,7 +3,8 @@ import { navigation as config } from './navigation.config.ts'
 
 export type Mode = keyof typeof config.profiles
 export type Place = { name: string, point: Point }
-export type Route = { path: Point[], metres: number, seconds: number }
+export type Step = { index:number, instruction:string, road:string, type:number, seconds:number }
+export type Route = { steps?:Step[], path: Point[], metres: number, seconds: number }
 export interface Provider {
   search(text: string, near: Point, signal: AbortSignal): Promise<Place[]>
   routes(start: Point, end: Point, mode: Mode, signal: AbortSignal): Promise<Route[]>
@@ -20,7 +21,7 @@ export function searchable(text: string) {
 
 export function directions(start: Point, end: Point, alternatives = true) {
   return {
-    coordinates: [start, end],
+    coordinates: [start, end], instructions:true,
     ...(alternatives && distance(start,end) <= config.alternativesMetres
       ? { alternative_routes: { target_count: config.maxRoutes } } : {}),
   }
@@ -47,6 +48,7 @@ export function preview(route: Route, now: number) {
 // Only the fields needed by the map leave the proxy. Never forward upstream
 // metadata, request URLs, headers or diagnostic text.
 type Feature = { geometry?: { coordinates?: unknown }, properties?: {
+  segments?:{steps?:{way_points:number[],instruction:string,name?:string,type:number,duration:number}[]}[],
   name?:string, street?:string, housenumber?:string, city?:string, state?:string, country?:string, summary?: { distance: number, duration: number }
 } }
 type Reply = { features?: Feature[], error?: {code?: number} }
@@ -109,7 +111,20 @@ export async function plan(send:Transport, start:Point, end:Point, mode:Mode) {
     const summary = feature.properties?.summary
     if (Array.isArray(path) && path.length >= 2 && path.every(isPoint) && summary &&
         Number.isFinite(summary.distance) && Number.isFinite(summary.duration))
-      items.push({path,metres:summary.distance,seconds:summary.duration})
+    {
+      const steps:Step[] = []
+      for (const segment of feature.properties?.segments ?? []) {
+        for (const step of segment.steps ?? []) {
+          const index = step.way_points?.[0]
+          if (!Number.isInteger(index) || index<0 || index>=path.length ||
+              typeof step.instruction!=='string' || !step.instruction) continue
+          steps.push({index,instruction:step.instruction,type:step.type,
+            road:typeof step.name==='string' && step.name!=='-' ? step.name : '',
+            seconds:Number.isFinite(step.duration) ? step.duration : 0})
+        }
+      }
+      items.push({path,metres:summary.distance,seconds:summary.duration,steps})
+    }
   }
   return {status,items:distinctRoutes(items)}
 }

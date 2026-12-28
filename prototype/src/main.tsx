@@ -14,6 +14,7 @@ import { Crest, Icon, dusk } from './Field'
 import { profile } from '../../core/progress'
 import { Profile } from './Profile'
 import { Missions, useJournal } from './Missions'
+import type { Feed } from './Guidance'
 import { Navigation } from './Navigation'
 import { createPlayer } from './player'
 
@@ -64,6 +65,7 @@ function App() {
   const tracking = useRef<Tracking>({})
   const [mapStatus, setMapStatus] = useState('Loading map…')
   const [mapError, setMapError] = useState('')
+  const feed = useRef<Feed>({})
   const planning = useRef(false)
   const player = useRef<ReturnType<typeof createPlayer> | null>(null)
   type Scene = { map: Map, fog?: ReturnType<typeof attachFog>, location?: Location }
@@ -128,7 +130,10 @@ function App() {
     }, () => planning.current)
     player.current = marker
 
+    feed.current = {guide:marker.guide}
     const fail = (message: string) => {
+      feed.current.latest=undefined
+      feed.current.receive?.(undefined)
       model.setPosition(old => ({...old, visit:false, reason:message}))
       previous = undefined
       tracking.current = { ...tracking.current, streak: undefined }
@@ -145,6 +150,8 @@ function App() {
       previous = step.previous
       const { rule, state, unlock: id } = result
       if (!rule) return fail(unavailable)
+      feed.current.latest={point:[longitude,latitude],accuracy,time}
+      feed.current.receive?.(feed.current.latest)
       setRetry(false)
       const metres = Math.round(accuracy)
       setQuality(`${rule.level} accuracy · ±${metres} m`)
@@ -181,6 +188,7 @@ function App() {
         target = [lng, lat]
         move(lng, lat, simulatedAccuracy.current)
       }
+      feed.current.simulate = point=>send(...point)
       sample.current = () => send(target[0], target[1])
       map.keyboard.disable()
       let timer: number | undefined
@@ -251,7 +259,7 @@ function App() {
   const stats = profile(count, model.journal.respect)
   return <main>
     <div id="map" ref={container} aria-label="Exploration map" />
-    <Navigation scene={scene} planning={planning} ready={hasFix && !mapStatus && !mapError}/>
+    <Navigation feed={feed} speed={speed} scene={scene} planning={planning} ready={hasFix && !mapStatus && !mapError}/>
     <button className="hud" aria-label={`Open profile, level ${stats.level}`}
       onClick={()=>document.querySelector<HTMLDialogElement>('dialog.profile')?.showModal()}>
       <Crest/>

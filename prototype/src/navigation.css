@@ -22,7 +22,7 @@ main #map .maplibregl-ctrl-top-right { top:auto; bottom:calc(var(--controls) + 5
 .planner [aria-pressed=true] { background:var(--route-blue); }
 .planner .place { text-align:left; }
 .planner .option { font-size:13px; }
-.planner .route-start { background:var(--grass); color:var(--ink); min-height:48px; font-size:17px; cursor:not-allowed; }
+.planner .route-start { background:var(--grass); color:var(--ink); min-height:48px; font-size:17px; cursor:pointer; }
 @media(max-width:840px) {
   main .hud { height:56px; padding:6px 10px; gap:6px; }
   main .hud svg { width:32px; }

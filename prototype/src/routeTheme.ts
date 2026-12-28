@@ -2,6 +2,7 @@ import type { Map as LibreMap } from 'maplibre-gl'
 import { navigation } from '../../core/navigation.config'
 
 export const palette = {
+  lime:'#Baff71', casing:'#102039', muted:'#526981',
   land:'#ECEEF0',water:'#D9DEE3',building:'#E2E5E8',road:'#FFFFFF',
   edge:'#CDD2D8',label:'#414956',selected:'#1D4ED8',other:'#8A94A3',
 }
@@ -40,4 +41,25 @@ export function previewTheme(map:LibreMap) {
     }
   }
   return ()=>restore.forEach(reset=>reset())
+}
+
+export function guidanceTheme(map:LibreMap) {
+  const roads = map.getStyle().layers.filter(l=>l.type==='line' && l['source-layer']==='transportation')
+  const colors = roads.map(l=>map.getPaintProperty(l.id,'line-color'))
+  roads.forEach(l=>map.setPaintProperty(l.id,'line-color',palette.muted))
+  const label = map.getStyle().layers.find(l=>l.type==='symbol')?.id
+  const id='guidance'
+  map.addSource(id,{type:'geojson',data:{type:'FeatureCollection',features:[]}})
+  for (const outline of [true,false]) map.addLayer({
+    id:outline ? id+'-edge' : id,type:'line',source:id,
+    layout:{'line-join':'round','line-cap':'round'},
+    paint:{'line-width':outline ? 12 : 8,'line-color':outline ? palette.casing : palette.lime,
+      'line-opacity':['case',['get','past'],.28,1]},
+  },label)
+  return ()=>{
+    map.removeLayer(id)
+    map.removeLayer(id+'-edge')
+    map.removeSource(id)
+    roads.forEach((l,i)=>map.setPaintProperty(l.id,'line-color',colors[i]))
+  }
 }

@@ -1,6 +1,8 @@
 import { Marker, MercatorCoordinate, type Map } from 'maplibre-gl'
 
 import { distance, type Point } from '../../core/cells'
+import { bearing } from '../../core/guidance'
+import { navigation } from '../../core/navigation.config'
 import { movement } from '../../core/grid.config'
 import type { Location } from './fog'
 
@@ -18,6 +20,15 @@ export function createPlayer(map: Map, locate: (value?: Location) => void, previ
   let metres = 0
   let following = true
   let frame = 0
+  let navigating = false
+  let heading = 0
+  let anchor:Point | undefined
+  function follow() {
+    if (!point) return
+    const top = navigating ? Math.round(map.getContainer().clientHeight/3) : 0
+    map.jumpTo({center:point,bearing:navigating ? heading : 0,
+      zoom:navigating ? navigation.guidanceZoom : fitZoom(),padding:{top,bottom:0,left:0,right:0}})
+  }
 
   function fitZoom() {
     if (!point || !metres) return 16
@@ -33,9 +44,20 @@ export function createPlayer(map: Map, locate: (value?: Location) => void, previ
   const zoom = map.on('zoom', resize)
   const drag = map.on('dragstart', () => { following = false })
   return {
+    guide(direction?:number) {
+      navigating = direction !== undefined
+      heading = direction ?? 0
+      anchor = point
+      following = true
+      follow()
+    },
     move(next: [number, number], accuracy: number, approximate: boolean) {
       dot.classList.toggle('approximate', approximate)
       dot.setAttribute('aria-label', approximate ? label.textContent : 'Player location')
+      if (navigating && !approximate && anchor && distance(anchor,next)>=navigation.headingMinMetres) {
+        heading=bearing(anchor,next)
+        anchor=next
+      }
       const first = !point
       cancelAnimationFrame(frame)
       const from = point ?? next
@@ -51,7 +73,7 @@ export function createPlayer(map: Map, locate: (value?: Location) => void, previ
           marker.addTo(map)
           following = true
           map.jumpTo({ center: point, zoom: fitZoom() })
-        } else if (following && !previewing()) map.jumpTo({ center: point })
+        } else if (following && !previewing()) navigating ? follow() : map.jumpTo({center:point})
         resize()
         locate({ point, accuracy })
         if (t < 1) frame = requestAnimationFrame(draw)
@@ -60,7 +82,7 @@ export function createPlayer(map: Map, locate: (value?: Location) => void, previ
     },
     recentre() {
       following = true
-      if (point) map.jumpTo({ center: point, zoom: fitZoom() })
+      follow()
     },
     remove() {
       cancelAnimationFrame(frame)
