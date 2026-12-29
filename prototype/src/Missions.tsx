@@ -103,7 +103,7 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
   const { journal, dispatch, position, picking, award } = model
   const [place,choose]=useState<Place>()
   const [choosing,setChoosing]=useState(false)
-  const [page, setPage] = useState<'map'|'list'|'form'|'pick'|'new'|'explore'|'favour'|'arrive'>(questLink(location.hash)?'list':'map')
+  const [page, setPage] = useState<'map'|'list'|'form'|'pick'|'new'|'explore'|'favour'|'arrive'>(model.server && questLink(location.hash)?'list':'map')
   const [tab,setTab]=useState<'Active'|'Done'|'IOUs'>('Active')
   const [actor,setActor]=useState<Player>('You')
   const picker={place,choose,near:position.point??scene.current?.map.getCenter().toArray(),pick:()=>setChoosing(true)}
@@ -113,7 +113,7 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
   const remote=model.remote
   const [local,setLocal]=useState(false)
   const shared=model.server && !local ? remote : undefined
-  const simulator=import.meta.env.DEV && !shared
+  const simulator=!shared
   const synced=shared?.missions??[]
   const balance=wallet(simulator?journal:{missions:synced,respect:0},actor)
   const [now, setNow] = useState(Date.now)
@@ -263,13 +263,12 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
         <button className="quiet" onClick={()=>setPage(page==='list'?'map':page==='new'?'list':'new')}>{page==='list'?'Close':'Back'}</button>
       </header>
       {page==='new' ? <div className="quest-types">
-        {Object.values(templates).map(t=><button key={t.name} className="starter" disabled={(actor==='Alex' && t.name!=='Favour') || (t.name==='Favour' && !simulator && !shared)}
+        {Object.values(templates).map(t=><button key={t.name} className="starter" disabled={(actor==='Alex' && t.name!=='Favour')}
           onClick={()=>{choose(undefined);setPage(t.name==='Favour'?'favour':t.name==='Arrive'?'arrive':'explore')}}>
           <Icon name={t.name==='Explore'?'missions':t.name==='Arrive'?'locate':'profile'}/>
           <div><b>{t.name}</b><small>{t.description}</small></div>
           <span>{actor==='Alex' && t.name!=='Favour'?'You only':'Choose ›'}</span>
         </button>)}
-        {!shared && !simulator && <small>Online Favours are not configured on this build.</small>}
         {actor==='You' && <button className="quiet" onClick={()=>start('manual')}>Personal mission</button>}
       </div> : page==='favour' ? shared && !shared.nickname?<SharedPanel shared={shared}/>:
         <FavourForm actor={actor} shared={shared} dispatch={dispatch} picker={picker} sent={sent}/> :
