@@ -12,7 +12,7 @@ Existing progress stays in real play. **Training** has its own local map progres
 
 ## Awakening and rifts
 
-Choose GPS or **Try Training**. From 6 am until 9 pm local time, your first reading that meets the hex unlock rules closes a one-time starter rift worth 25 Respect. Training supplies the first reading. Each save gets its own starter. In an existing save this also works on an already explored hex, without repeat XP.
+Finish the intro to start GPS. For simulation, choose **Dev → Training**. From 6 am until 9 pm local time, your first reading that meets the hex unlock rules closes a one-time starter rift worth 25 Respect. Training supplies the first reading. Each save gets its own starter. In an existing save this also works on an already explored hex, without repeat XP.
 
 Sidequest checks nearby map tiles automatically for public walkable roads. Open a rift in **Quests** and choose **Show on map**. E covers 300–500 m for 20 Respect, D covers 500–1,000 m for 35, and C covers 1–2 km for 60. Enter the target and explore three new hexes since opening, including the target. The goal drops if the target and its immediate neighbours contain fewer than three unexplored hexes. One successful swap per tier resets that target’s progress.
 
@@ -32,7 +32,7 @@ Open the localhost URL Vite prints, normally [http://localhost:5173](http://loca
 
 ## Try it in a few minutes
 
-1. Choose **Try Training** on the map. Training uses 10 m accuracy by default. Speed, Send reading and developer accuracy controls are in **Me → Settings**. Tap the map or click **Send reading**. Hold an arrow key to move. Choose walking or driving speed.
+1. Choose **Dev → Training** on the map and return to Map. Training uses 10 m accuracy by default. Speed, Send reading and developer accuracy controls are in **Me → Settings**. Tap the map or click **Send reading**. Hold an arrow key to move. Choose walking or driving speed.
 2. In **Quests → New quest → Explore**, select three hexes. Visit three new areas. Each new hex clears permanently and earns 1 XP. At 135 m accuracy the marker is approximate and earns nothing. Switch back to 10 m to continue.
 3. In **Quests → New quest → Favour**, select a request, pick a nearby point on the map and send. Open the Favour and use **Playing as** to switch to **Alex** and accept. To test the arrival notice, choose **Show on map** as Alex and tap inside the highlighted hex. Return to the Favour.
 4. As Alex, mark delivered. Switch to You and confirm. Open the completed Favour in **Done** and switch back to Alex. Check the 10 Connection Points and mark the IOU redeemed. Both players are simulated on this device.
@@ -53,9 +53,9 @@ The build runs strict TypeScript checks and writes static files to `prototype/di
 
 ## Preview the Pages build
 
-After building, run `npm run preview --prefix prototype` and open [the demo](http://localhost:4173/sidequest/). Choose **Use my location** to request GPS or **Try Training** to play without permission. If location is blocked, allow Location in your browser’s site settings and select **Try again**, or choose **Try Training**. The You/Alex switch is inside Training Favours. Open **Me → Settings → How to play** and close it with Escape.
+After building, run `npm run preview --prefix prototype` and open [the demo](http://localhost:4173/sidequest/). GPS starts after the intro and on each subsequent visit. If location is blocked, allow Location in your browser’s site settings and select **Try again**, or enable Training from **Dev**. The You/Alex switch is inside Training Favours. Open **Me → Settings → How to play** and close it with Escape.
 
-The demo ignores integration keys. It resumes GPS only if you last chose GPS and the browser confirms an existing grant. Otherwise real play starts paused. The browser stores the intro flag and mode preference separately from game progress. OpenFreeMap receives tile requests for the area on screen.
+The demo ignores integration keys. Training stops GPS, and leaving Training restarts GPS. The temporary Dev shortcut is controlled by `prototype/src/ui.config.ts`. Hosted search stays hidden because the HeiGIT Photon endpoint requires the local keyed proxy. OpenFreeMap receives tile requests for the area on screen.
 
 The [Pages workflow](.github/workflows/pages.yml) runs only by manual dispatch. Select GitHub Actions as the repository's Pages source before the first deployment. Pull requests and pushes do not publish the site.
 
@@ -72,7 +72,7 @@ Create an ignored `prototype/.env.local` only if you want integrations. Restart 
 
 - **Live Supabase and WhatsApp are untested.** Local tests used PostgreSQL, simulated Auth and HTTP endpoints, and a simulated WhatsApp preview. Localhost links only work on the same machine. Clearing browser data loses access to an anonymous account.
 - The initial map view is Trafalgar Square. Navigation and online Favours are development-only. Route estimates exclude live traffic. Search and directions send locations to the route provider.
-- Map tiles require network access. GPS works in the foreground. Explored hex IDs, active personal destinations and local progress remain on the device. Online Favours share typed text, not GPS traces. Stay on public paths and swap unsafe mystery hexes.
+- Map tiles require network access. The GPS watcher remains active when the tab is hidden. Browsers and operating systems may suspend updates in the background. Explored hex IDs, active personal destinations and local progress remain on the device. Online Favours share typed text, not GPS traces. Stay on public paths and swap unsafe mystery hexes.
 - The production bundle triggers a Vite size warning. No deployment is included.
 
 See the [vision](docs/VISION.md), [prototype scope](docs/PROTOTYPE.md) and [Codex evidence](docs/CODEX_EVIDENCE.md).

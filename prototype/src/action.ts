@@ -7,9 +7,10 @@ import {windowState} from '../../core/arrive.ts'
 
 export function actionCard(input:{
   quests:Quest[],day:Dispatch,rifts?:Rifts,point?:Point,off:boolean,weak:boolean,
-  status:string,now:number,tracking?:string
+  failure?:string,status:string,now:number,tracking?:string
 }){
   const {quests,day,rifts,point,off,weak,status,now,tracking}=input
+  if(input.failure)return {kind:'error',title:input.failure,note:status,label:'Try again'}
   const quest=quests.find(q=>q.status==='active'&&(q.type!=='arrive'||(windowState(q,now).open&&!windowState(q,now).done)))
   if(quest?.status==='active'){
     const next=quest.type==='arrive'?quest.count+' of '+quest.goal+' this week · Reach '+quest.place:

@@ -38,3 +38,15 @@ test('a confirmed Favour counts for Bond on both sides, only the helper gets poi
     assert.equal(runner(0,j).connections,sender==='You'?0:10)
   }
 })
+
+test('a location failure takes priority over an active quest until retry succeeds',()=>{
+  const j=advance({missions:[],respect:0},{kind:'explore',goal:3,id:'test'},now)
+  const params={...input,quests:j.missions,weak:true,status:'Allow Location in site settings.'}
+  for(const failure of ['Location blocked','Location unavailable']){
+    const card=actionCard({...params,failure})
+    assert.equal(card.kind,'error')
+    assert.equal(card.label,'Try again')
+    assert.equal(card.note,params.status)
+  }
+  assert.equal(actionCard(params).kind,'quest')
+})

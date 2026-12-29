@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { canRestoreGps, introSeen, rememberIntro, rememberMode, watchGps } from './src/locationMode.ts'
+import { openingMode, introSeen, rememberIntro, watchGps } from './src/locationMode.ts'
 
 test('first visit, return visit and preference changes leave existing progress alone',async t=>{
   const store=new Map([['sidequest.progress.v3','existing progress']])
@@ -8,28 +8,12 @@ test('first visit, return visit and preference changes leave existing progress a
     getItem:(key:string)=>store.get(key),setItem:(key:string,value:string)=>store.set(key,value),
   }})
   t.after(()=>Reflect.deleteProperty(globalThis,'localStorage'))
-  let state='granted', queries=0
-  Object.defineProperty(navigator,'permissions',{configurable:true,value:{
-    async query({name}:{name:string}){assert.equal(name,'geolocation');queries++;return {state}},
-  }})
-  t.after(()=>Reflect.deleteProperty(navigator,'permissions'))
-  assert.equal(introSeen(),false)
-  assert.equal(await canRestoreGps(),false)
+  assert.equal(openingMode(),'paused')
   rememberIntro()
-  assert.equal(introSeen(),true)
-  rememberMode('simulated')
-  assert.equal(await canRestoreGps(),false)
-  assert.equal(queries,0)
-  rememberMode('gps')
-  assert.equal(await canRestoreGps(),true)
-  for(state of ['denied','prompt']) assert.equal(await canRestoreGps(),false)
-  state='granted'
-  rememberMode('paused')
-  assert.equal(await canRestoreGps(),false)
-  rememberMode('gps')
-  Reflect.deleteProperty(navigator,'permissions')
-  assert.equal(await canRestoreGps(),false)
-  rememberMode('simulated')
+  for(const prior of ['simulated','gps','paused']){
+    store.set('sidequest.locationMode',prior)
+    assert.equal(openingMode(),'gps')
+  }
   assert.equal(store.get('sidequest.progress.v3'),'existing progress')
   assert.equal(introSeen(),true)
 })
@@ -70,8 +54,7 @@ test('blocked, unavailable and timeout allow retry, with no late fixes after swi
 test('no storage, permissions or geolocation API fails safely',async()=>{
   assert.equal(introSeen(),false)
   rememberIntro()
-  rememberMode('gps')
-  assert.equal(await canRestoreGps(),false)
+  assert.equal(openingMode(),'paused')
   let failure=''
   const stop=watchGps(()=>assert.fail(),msg=>failure=msg)
   assert.match(failure,/can't provide/)

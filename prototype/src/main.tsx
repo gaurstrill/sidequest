@@ -7,7 +7,7 @@ import {actionCard} from './action'
 import {showHex} from './questMap'
 import {useScreens} from './screens'
 import { Intro } from './Intro'
-import { canRestoreGps, rememberIntro, introSeen, rememberMode, watchGps, type Mode, unavailable } from './locationMode'
+import { openingMode, blocked, rememberIntro, watchGps, type Mode, unavailable } from './locationMode'
 import { questLink } from './invites'
 import { connect } from './onlineFavours'
 import { useEffect, useRef, useState } from 'react'
@@ -33,6 +33,9 @@ import { createPlayer } from './player'
 
 import './game.css'
 import './tabs.css'
+import './glass.css'
+import {Signal,type SignalState} from './Signal'
+import {ui} from './ui.config'
 
 // Bundle the module worker explicitly so it survives Vite dependency optimisation.
 applyInterface()
@@ -79,10 +82,10 @@ function App() {
   const count=cells.size
   const visibleCells=useRef(cells)
   visibleCells.current=cells
-  const [first] = useState(()=>!invitation && !introSeen())
-  const [mode,setMode]=useState<Mode>('paused')
+  const [mode,setMode]=useState<Mode>(openingMode)
+  const [first,setFirst]=useState(mode==='paused')
+  const [signal,setSignal]=useState<SignalState>('Finding')
   const simulate=mode==='simulated'
-  const chosen=useRef(false)
   const [status, setStatus] = useState('Exploration paused.')
   const [saved, setSaved] = useState(initial.saved&&practice.saved)
   const real=useJournal(initial.cells,setSaved,initial.journal,repository)
@@ -96,22 +99,23 @@ function App() {
   const speed = useRef(5)
   const alex=useRef(false)
   function chooseMode(next:Mode) {
-    chosen.current=true
     if(next!=='paused') setTraining(next==='simulated')
     if(mode===next && next==='gps') restart.current?.()
     if(mode!==next) alex.current=false
-    rememberMode(next)
     setMode(next)
   }
+  function finishIntro(){
+    rememberIntro()
+    setFirst(false)
+    chooseMode('gps')
+  }
   useEffect(()=>{
-    if(first)rememberIntro()
-    if(first || invitation) return
-    let cancelled=false
-    void canRestoreGps().then(granted=>{
-      if(granted && !cancelled && !chosen.current) setMode('gps')
-    })
-    return ()=>{ cancelled=true }
-  },[first])
+    if(view.detail==='simulation'){
+      const control=document.getElementById('simulation')
+      control?.scrollIntoView({block:'start'})
+      control?.focus({preventScroll:true})
+    }
+  },[view])
   const simulatedAccuracy = useRef(10)
   const sample = useRef<(() => void) | null>(null)
   const tracking = useRef<Tracking>({})
@@ -170,6 +174,7 @@ function App() {
 
   useEffect(() => {
     model.setPosition({visit:false})
+    setSignal('Finding')
     setQuality('Accuracy pending')
     setRetry(false)
     setRetained(undefined)
@@ -197,6 +202,8 @@ function App() {
       tracking.current = { ...tracking.current, streak: undefined }
       setRetained(tracking.current.last?.time)
       setQuality('Accuracy unavailable')
+      setSignal(message===blocked?'Blocked':'Lost')
+      collapse(false)
       setStatus(message)
       setRetry(true)
     }
@@ -219,6 +226,7 @@ function App() {
       feed.current.receive?.(feed.current.latest)
       setRetry(false)
       const metres = Math.round(accuracy)
+      setSignal({level:rule.level,metres})
       setQuality(`${rule.level} accuracy · ±${metres} m`)
       setRetained(result.show ? undefined : state.last?.time)
       if (rule.position === 'hidden') {
@@ -304,6 +312,8 @@ function App() {
     const start = () => {
       stop?.()
       setRetry(false)
+      setSignal('Finding')
+      setQuality('Accuracy pending')
       setStatus('Finding your location…')
       stop=watchGps(({ coords, timestamp }) => {
         move(coords.longitude, coords.latitude, coords.accuracy, timestamp)
@@ -320,7 +330,7 @@ function App() {
 
   const stats = runner(count,model.journal,training?undefined:real.remote)
   const switchTrack=()=>{
-    if(training){setTraining(false);chooseMode('paused')}
+    if(training)chooseMode('gps')
     else chooseMode('simulated')
   }
   const me=view.page==='me'||view.page==='settings'
@@ -328,9 +338,10 @@ function App() {
   const shown=view.page==='map'||picking
   const card=actionCard({quests:[...model.remote.missions,...model.journal.missions],
     day:model.journal.dispatch??today(clock),rifts:model.journal.rifts,point:model.position.point,
+    failure:retry&&!simulate?(signal==='Blocked'?'Location blocked':'Location unavailable'):undefined,
     off:mode==='paused',weak:!hasFix||!model.position.visit,now:clock,tracking:trackingId,status:hasFix&&!model.position.visit&&status==='Exploring'?'Approximate location. Waiting for better GPS.':status})
   function act(){
-    if(card.kind==='off')chooseMode('gps')
+    if(card.kind==='off'||card.kind==='error')chooseMode('gps')
     else if(card.kind==='rift'&&card.hex&&card.label==='Go there'){
       if(routeTo.current)routeTo.current({name:card.title,point:centre(card.hex)})
       else if(scene.current){showHex(scene.current.map,card.hex);track(card.hex)}
@@ -352,6 +363,8 @@ function App() {
   const play=<div className="play">
     <p>{mode==='paused'?'Location off':(simulate?'Training':'GPS')+' · '+quality}<br/>{status}</p>
     <button className="line" onClick={()=>chooseMode(mode==='gps'&&!retry?'paused':'gps')}>{mode==='gps'?retry?'Try again':'Pause GPS':'Use my location'}<span>›</span></button>
+    <details><summary>Location permission help</summary>Open this site’s settings in your browser, allow Location and try again. Keep the app open to explore.</details>
+    <h3 id="simulation" tabIndex={-1}>Simulation</h3>
     <button className="line" role="switch" aria-checked={training} onClick={switchTrack}>Training <b>{training?'On':'Off'}</b></button>
     {training&&<>
       <label>Speed<select defaultValue={speed.current} onChange={e=>speed.current=Number(e.target.value)}>
@@ -359,7 +372,6 @@ function App() {
       </select></label>
       <button className="line" onClick={()=>sample.current?.()}>Send reading</button>
     </>}
-    <details><summary>Location permission help</summary>Open this site’s settings in your browser, allow Location and try again. Keep the app open to explore.</details>
     {import.meta.env.DEV&&<>
       <h3>Developer</h3><p>Supabase · {server?'Configured':'Not configured'}</p>
       {training&&<label>Accuracy<select defaultValue={simulatedAccuracy.current} onChange={e=>{
@@ -367,26 +379,32 @@ function App() {
       }}>{[10,40,80,135,300].map(n=><option key={n} value={n}>{n} m</option>)}</select></label>}
     </>}
   </div>
-  return <main className={shown?'on-map':'on-screen'}>
+  return <main data-entry={view.detail} className={shown?'on-map':'on-screen'}>
     <div id="map" inert={!shown} ref={container} aria-label="Exploration map" />
-    {import.meta.env.DEV && import.meta.env.SQ_ROUTES && <Navigation planner={view.page==='map'&&view.detail==='planner'} begin={()=>go('map','planner')} routeTo={routeTo} feed={feed} speed={speed} scene={scene} planning={planning} ready={hasFix && !mapStatus && !mapError}/>}
+    {import.meta.env.DEV && import.meta.env.SQ_ROUTES && <Navigation planner={view.page==='map'&&view.detail==='planner'} begin={()=>go('map','planner')} routeTo={routeTo} feed={feed} speed={speed} scene={scene} planning={planning} ready={hasFix && !retry && !mapStatus && !mapError}/>}
+    {first&&<Intro welcome awakened={!!model.journal.rifts} rank={stats.rank} saved={saved} online={!!server} close={finishIntro}/>}
+    {shown&&<div className="map-status">
+      {ui.showDevButton&&<button className="dev-link" onClick={()=>go('settings','simulation')}>Dev</button>}
+      <Signal mode={mode} value={signal}/>
+    </div>}
     {view.page==='settings'&&view.detail==='help'&&<Intro awakened={!!model.journal.rifts} rank={stats.rank} saved={saved} online={!!server} close={()=>history.back()}/>}
     {training&&<button className="training-tag" onClick={switchTrack}>Training · {alex.current?'Alex · ':''}Exit</button>}
     <button tabIndex={shown?0:-1} className="locate" aria-label="Recentre" title="Recentre" disabled={!hasFix} onClick={()=>player.current?.recentre()}><Icon name="locate"/></button>
     {shown&&!picking&&<div className="action-card" data-state={card.kind}>
       <button className="fold" aria-expanded={!compact} onClick={()=>collapse(!compact)}>
-        <Crest/><b>{first&&card.kind==='off'&&!stats.stats.Power?'You are Rank '+stats.rank+'.':card.title}</b><span aria-hidden="true">{compact?'⌃':'⌄'}</span>
+        <Crest/><b>{card.title}</b><span aria-hidden="true">{compact?'⌃':'⌄'}</span>
       </button>
       {!compact&&<>
-        {card.note&&<p>{card.note}</p>}
+        {card.note&&<p>{card.kind==='error'&&signal==='Blocked'?'Open this site’s settings in your browser, allow Location, then try again.':card.note}</p>}
+        {card.kind==='error'&&signal!=='Blocked'&&<p>Turn on device location and allow Location in this site’s browser settings.</p>}
+        {card.kind==='error'&&ui.showDevButton&&<small>Click on the Dev button for testing.</small>}
         {card.kind==='waiting'&&<small>{quality}</small>}
         {retained!==undefined&&<LastFix time={retained}/>}
         {mapError&&<p role="alert">{mapError}</p>}
         {!saved&&<p role="alert">Progress could not be saved on this device.</p>}
         <div className="actions">
           {card.label&&<button className="primary" onClick={act}>{card.label}</button>}
-          {retry&&card.kind==='waiting'&&<button className="primary" onClick={()=>chooseMode('gps')}>Try again</button>}
-          {(card.kind==='off'||(retry&&card.kind==='waiting'))&&<button onClick={()=>chooseMode('simulated')}>Try Training</button>}
+          {card.kind==='off'&&<button onClick={()=>chooseMode('simulated')}>Try Training</button>}
         </div>
       </>}
     </div>}
