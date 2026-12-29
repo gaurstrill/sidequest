@@ -158,6 +158,12 @@ export function attachFog(map: LibreMap, explored: Set<string>) {
   map.on('remove', () => { off(); cancelAnimationFrame(frame) })
   return {
     locate(value?: Location) { location = value; schedule() },
+    useCells(ids:Set<string>) {
+      explored=ids
+      fades.clear()
+      rebuild()
+      schedule()
+    },
     reveal(ids: string[]) {
       for (const id of ids) fades.set(id, performance.now())
       if (!explored.size) fades.clear()

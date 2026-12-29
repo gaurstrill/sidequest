@@ -1,0 +1,72 @@
+main { --bottom:calc(var(--tabs) + 78px); }
+.map-status {
+  position:fixed;left:12px;right:12px;bottom:calc(var(--tabs) + 23px);
+  display:flex;align-items:center;pointer-events:none;z-index:3;
+}
+.map-status .dev-link,.signal {
+  color:var(--text);background:var(--surface);border:1px solid var(--edge);
+  box-shadow:var(--shadow);font:650 13px system-ui;
+}
+.map-status .dev-link { pointer-events:auto;width:auto;padding:0 14px;border-radius:18px; }
+.signal { display:flex;align-items:center;gap:8px;border-radius:25px;padding:8px 12px;margin-left:auto;font-variant-numeric:tabular-nums }
+.signal span { display:flex;gap:2px;align-items:end }
+.signal i { display:block;width:3px;border-radius:1px;background:var(--muted);opacity:.32 }
+.signal i[data-lit=true] { background:var(--grass);opacity:1 }
+#simulation { scroll-margin-top:20px }
+.glass-filter { position:fixed;pointer-events:none }
+main .route-search,main .planner {
+  --edge-light:rgb(255 255 255 / .34);
+  left:16px;width:400px;background:var(--ink);color:white;
+  border:1px solid var(--edge-light);border-top-color:rgb(255 255 255 / .75);
+  box-shadow:inset 0 2px 5px rgb(255 255 255 / .12),0 6px 22px rgb(0 0 0 / .24);
+}
+main .route-search { height:52px;gap:5px;border-radius:99px;padding:3px 5px 3px 16px;overflow:hidden }
+main .route-search:focus-within { border-color:white;box-shadow:inset 0 2px 5px rgb(255 255 255 / .22),0 0 0 2px var(--ice),var(--shadow) }
+main .route-search input { font-size:16px;outline:none;min-width:0;padding-inline:5px }
+.route-search input::-webkit-search-cancel-button { display:none }
+main .route-search input::placeholder,main .planner small,main .planner a,main .planner [role=status]{color:white;opacity:1}
+main .route-search button { border-radius:30px;flex:none;background:transparent;color:white }
+main .route-search .dismiss { width:auto;padding:0 9px;font-size:14px }
+main .route-search button:focus-visible{outline-offset:-4px}
+main .planner { border-radius:24px;max-height:calc(100dvh - var(--bottom) - 94px) }
+main .planner .place { text-align:left;line-height:1.4;background:rgb(0 0 0 / .22) }
+main .planner .place:is([aria-selected=true],:hover){background:var(--grass);color:var(--ink)}
+@supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)){
+  main .route-search,main .planner {
+    background:color-mix(in srgb,var(--ink) 70%,transparent);
+    -webkit-backdrop-filter:blur(20px) saturate(125%);
+    backdrop-filter:blur(20px) saturate(125%);
+  }
+}
+@media(min-width:901px){
+  @supports (backdrop-filter:url("#lens-edge")){
+    .route-search::before {
+      content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+      backdrop-filter:url("#lens-edge");padding:3px;
+      mask:linear-gradient(white 0 0) content-box,linear-gradient(white 0 0);
+      mask-composite:exclude;
+    }
+  }
+}
+@media(prefers-reduced-transparency:reduce){
+  main .route-search,main .planner { background:var(--ink);backdrop-filter:none;-webkit-backdrop-filter:none }
+  .route-search::before{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+  main :is(.route-search,.planner,.route-search *,.planner *){transition:none;animation:none}
+  .route-search::before{display:none}
+}
+@media(max-width:950px){
+  main:has(.route-search) .training-tag { top:calc(var(--bar-top) + 62px) }
+}
+@media(max-width:740px){
+  main .route-search { left:12px;width:calc(100% - 24px) }
+  main:has(.route-search) .locate { top:calc(var(--bar-top) + 62px);bottom:auto }
+  main:has(.route-search) #map .maplibregl-ctrl-top-right { top:calc(var(--bar-top) + 106px);bottom:auto }
+  main .planner { left:12px;width:calc(100% - 24px);bottom:var(--bottom);max-height:min(45dvh,calc(100dvh - var(--bottom) - 182px)) }
+  main .planner.suggestions { top:calc(var(--bar-top) + 60px);bottom:auto;width:calc(100% - 85px) }
+}
+
+main[data-entry=simulation] dialog.screen.profile { padding-bottom:max(32px,calc(100dvh - 690px)) }
+main .route-search input:focus-visible { outline:none }
+main .route-search:focus-within { border-color:white }

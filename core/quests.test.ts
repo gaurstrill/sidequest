@@ -68,7 +68,7 @@ test('Explore offers the configured goals and excludes previous discoveries',()=
   assert.throws(()=>update(empty,{kind:'explore',id:'x',goal:4},1))
 })
 
-test('v2 migration retains hexes, XP, Respect, badges, level and legacy quest state',()=>{
+test('v2 migration retains hexes, XP, Respect, badges and legacy quest state while recalculating level',()=>{
   const ids=Array.from({length:12},(_,i)=>cell(0,i*.01))
   const old={hexes:ids,level:5,respect:100,badges:['first','scout','promise','reliable'],
     missions:[
@@ -77,7 +77,7 @@ test('v2 migration retains hexes, XP, Respect, badges, level and legacy quest st
       {type:'manual',id:'m',title:'Gym',status:'completed',progress:0,reward:5,mustLeave:false},
     ]}
   const saved=migrateProgress(JSON.stringify(old),1)
-  assert.deepEqual(JSON.parse(saved),{...old,hexes:[...ids].sort()})
+  assert.deepEqual(JSON.parse(saved),{...old,level:4,hexes:[...ids].sort()})
   assert.equal(explorationXP(decode(saved).size),explorationXP(ids.length))
   assert.equal(migrateProgress(saved,2),saved)
   const j=update(readJournal(saved),reading([cell(1,1)]),3)

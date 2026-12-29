@@ -7,8 +7,9 @@ export function Crest() {
   </svg>
 }
 
-export function Icon({name}: {name:'profile'|'missions'|'locate'|'play'|'pause'}) {
+export function Icon({name}: {name:'map'|'profile'|'missions'|'locate'|'play'|'pause'}) {
   const paths = {
+    map:'M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2ZM9 3v15m6-12v15',
     profile:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2Z',
     missions:'M5 21V4l7 1 7-2v11l-7 2-7-1',
     locate:'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM12 1v5m0 12v5M1 12h5m12 0h5m-12 0 M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',

@@ -5,7 +5,7 @@ import { advance, bearing, begin, canReroute, guidanceInfo, position, simulatedF
 import { navigation as config } from '../../core/navigation.config'
 import { preview, type Mode, type Provider, type Route } from '../../core/navigation'
 import { guidanceTheme, palette } from './routeTheme'
-import { Icon } from './Field'
+
 import './guidance.css'
 
 export type Trip = {route:Route,mode:Mode,end:Point}
@@ -43,6 +43,7 @@ export function Guidance({trip,feed,map,api,speed,stop}:Props) {
   const [now,setNow]=useState(Date.now)
   const [request,setRequest]=useState<'idle'|'pending'|'failed'>('idle')
   const [running,setRunning]=useState(false)
+  const [compact,collapse]=useState(false)
   const [wrong,setWrong]=useState(false)
   const footer=useRef<HTMLDivElement>(null)
   const list=useRef<HTMLDialogElement>(null)
@@ -141,7 +142,12 @@ export function Guidance({trip,feed,map,api,speed,stop}:Props) {
   },[running,feed,speed,wrong])
 
   return <div className="guiding">
-    <button className="turn-banner" onClick={()=>list.current?.showModal()} aria-label="Show all steps">
+    <div className="trip-footer" ref={footer}>
+    <button className="trip-fold" aria-expanded={!compact} onClick={()=>collapse(!compact)}>
+      <span>{compact?next.instruction:'Navigation'}</span>{compact?'⌃':'⌄'}
+    </button>
+    <div hidden={compact}>
+    <button className="turn-banner"  onClick={()=>list.current?.showModal()} aria-label="Show all steps">
       <span className="arrow" aria-hidden="true">{arrows[next.type] ?? '•'}</span>
       <span><strong>{preview({...course.route,metres:atRoadEnd ? metres : toTurn},now).length}</strong>
         <b>{atRoadEnd ? 'Road ends before the destination' : next.instruction}</b>
@@ -155,7 +161,6 @@ export function Guidance({trip,feed,map,api,speed,stop}:Props) {
       <ol>{course.steps.map((step,i)=><li key={i} aria-current={i===turn?'step':undefined}>
         {step.instruction}</li>)}</ol>
     </dialog>
-    <div className="trip-footer" ref={footer}>
       {paused && <div role="status">{paused}</div>}
       {request==='pending' && <div role="status">Finding a new route…</div>}
       {request==='failed' && <div role="alert">Reroute failed. Keeping your route.
@@ -165,15 +170,12 @@ export function Guidance({trip,feed,map,api,speed,stop}:Props) {
         <button aria-pressed={wrong} onClick={()=>{setWrong(!wrong);setRunning(true)}}>{wrong?'Return':'Wrong turn'}</button>
       </div>}
       <div className="trip-stats">
-        <button className="trip-profile" aria-label="Open profile" onClick={()=>document.querySelector<HTMLDialogElement>('dialog.profile')?.showModal()}>
-          <Icon name="profile"/>
-        </button>
         <span>{atRoadEnd ? "—" : eta}<small>Arrival</small></span>
         <span>{atRoadEnd ? "—" : info.duration}<small>Time left</small></span>
         <span>{info.length}<small>Distance left</small></span>
         <button onClick={stop}>Stop</button>
       </div>
       <small>Without live traffic · may take longer · © <a href="https://openrouteservice.org/">openrouteservice.org</a> by HeiGIT</small>
-    </div>
+    </div></div>
   </div>
 }

@@ -27,7 +27,7 @@ export function schedule(d:Schedule):Arrive {
 }
 
 const pad=(n:number)=>String(n).padStart(2,'0')
-function dateKey(d:Date) {
+export function dateKey(d:Date) {
   return [d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-')
 }
 export function windowState(m:Arrive,now:number) {
