@@ -1,9 +1,12 @@
 import { theme, themes, selectTheme, subscribe, type Theme } from './routeTheme'
-import { useRef, useSyncExternalStore } from 'react'
+import { type ReactNode, useSyncExternalStore } from 'react'
 import type { runner } from '../../core/progress'
 import { progression, rewards } from '../../core/rewards.config'
-import { Icon } from './Field'
-import { Celebration } from './Missions'
+import { Insignia } from './Runner'
+import { wallet } from '../../core/favours'
+import { FavourCard } from './Favours'
+import type {Go} from './screens'
+import type { useJournal } from './Missions'
 import './profile.css'
 
 const symbols = {
@@ -14,20 +17,19 @@ const symbols = {
   reliable: 'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z',
 }
 
-type Props = { p:ReturnType<typeof runner>, training:boolean, award?: string[], reset: () => void }
-export function Profile({ p, training, award, reset }: Props) {
-  const selected = useSyncExternalStore(subscribe,()=>theme)
-  const panel = useRef<HTMLDialogElement>(null)
-  const {hexes:count,respect}=p
-  const earned = p.collection.filter(b => b.earned).length
-  return <>
-    <button className="profile-link" onClick={() => panel.current?.showModal()}>
-      <Icon name="profile"/>Profile
-    </button>
-    <dialog className="profile" ref={panel} aria-label="Profile">
-      <Celebration award={award}/>
-      <header><h2>{training?'Training':'Runner'} · Rank {p.rank}</h2><button onClick={() => panel.current?.close()}>Close</button></header>
-      <fieldset className="theme-switch"><legend>Theme</legend>
+type Props={ p:ReturnType<typeof runner>, training:boolean, model:ReturnType<typeof useJournal>,
+  go:Go, settings:boolean, play:ReactNode,sound:boolean,toggle:()=>void,reset:()=>void, previous?:{from:number,to:number} }
+export function Profile({p,training,model,go,settings,play,sound,toggle,reset,previous}:Props){
+  const selected=useSyncExternalStore(subscribe,()=>theme)
+  const earned=p.collection.filter(b=>b.earned).length
+  const ious=wallet(model.journal,'You').ious
+  const online=wallet({missions:model.remote.missions,respect:0},'You').ious
+  const units=['hex','arrival','confirmed Favour','rift']
+  return <dialog open className="profile screen" aria-label={settings?'Settings':'Me'} key={String(settings)}>
+    {settings?<><header><h2>Settings</h2><button onClick={()=>history.back()}>Back</button></header>
+      <h3>Play</h3>
+      {play}
+      <fieldset className="theme-switch"><legend>Appearance</legend>
         {(Object.keys(themes) as Theme[]).map(name=>{
           const p=themes[name]
           return <button key={name} type="button" aria-pressed={selected===name} onClick={()=>selectTheme(name)}>
@@ -37,26 +39,44 @@ export function Profile({ p, training, award, reset }: Props) {
           </button>
         })}
       </fieldset>
-      <div className="level-card">
-        <div><small>Hexes explored: {count}</small><h2>Level {p.level}</h2></div>
-        <progress value={p.within} max={p.step} aria-label="Level progress"/>
-        <div>{p.step-p.within} more points to level {p.level+1}</div>
-      </div>
-      <div className="balances">
-        <div>Exploration XP<b>{p.xp}</b></div>
-        <div>Respect<b>{respect}</b></div>
-        <div>Connection<b>{p.connections}</b></div>
-      </div>
-      <p>Each new hex earns {progression.xpPerHex} XP. Visit missions earn {rewards.visit} RP, Explore quests earn {rewards.explore} RP, and manual missions earn {rewards.manual} RP. XP, Respect and Connection Points add up to {p.total}. This level costs {p.step} points. Each next level costs {progression.stepIncrease} more.</p>
-      <h3>Runner stats</h3>
-      <p>Scout · {p.stats.Scout} new hexes<br/>Discipline · {p.stats.Discipline} arrivals<br/>Bond · {p.stats.Bond} confirmed Favours<br/>Power · {p.stats.Power} rifts closed</p>
+
+      <button className="line" role="switch" aria-checked={sound} onClick={toggle}>Sound <b>{sound?'On':'Off'}</b></button>
+      <h3>Help</h3>
+      <button className="line" onClick={()=>go('settings','help')}>How to play <span>›</span></button>
+      <details><summary>How points work</summary>
+        <p>Each new hex earns {progression.xpPerHex} XP. Visit and Explore pay {rewards.visit} RP. Manual missions pay {rewards.manual} RP. Bond counts confirmed Favours on both sides. Only the helper earns {rewards.favour} Connection Points and an IOU.</p>
+        <p>Your XP, Respect and Connection Points total {p.total}. This level costs {p.step} points. The next costs {progression.stepIncrease} more.</p>
+      </details>
+      <h3>Privacy</h3>
+      <p>This browser saves explored hex IDs, active destinations, quests and rewards. Training is separate. No GPS history or routes are saved. OpenFreeMap receives requests for map tiles.{model.server&&' Online Favours, Connection Points and IOUs sync with Supabase.'}</p>
+      <button className="wipe" onClick={reset}>Delete my data</button>
+      <h3>About</h3><p>Sidequest · Prototype · Build {import.meta.env.SQ_VERSION}<br/>OpenFreeMap · OpenMapTiles · © OpenStreetMap contributors</p>
+    </>:<>
+      <header><h2>Me</h2><button aria-label="Settings" onClick={()=>go('settings')}>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+          <path d="M10 2h4l.7 2.6 2.1.9 2.4-1.3 2.6 3-1.4 2.3.7 1.9 2 1-.7 3.5-2.4.4-1.3 1.9.4 2.1-3.4 1.5-1.7-1.9h-3l-1.7 1.9-3.4-1.5.4-2.1-1.3-1.9-2.4-.4-.7-3.5 2-1 .7-1.9-1.4-2.3 2.6-3 2.4 1.3 2.1-.9Z"/><circle cx="12" cy="12" r="3.4"/>
+        </svg>
+      </button></header>
+      <div className="runner-card"><Insignia rank={p.rank}/><div>
+        <small>{training?'Training':'Runner'} · Rank {p.rank}</small>
+        <h2>Level {p.level}</h2><progress value={p.within} max={p.step} aria-label="Level progress"/>
+        <small>{p.within} / {p.step} points · {p.step-p.within} to go</small>
+      </div></div>
+      {!training&&previous&&<p>New level scale · Level {previous.from} → {previous.to}. Your points are intact.</p>}
+      <div className="totals">{p.xp} XP · {p.respect} Respect · {p.connections} Connection Points</div>
+      <div className="stats">{Object.entries(p.stats).map(([key,n],i)=><div key={key}><b>{key}</b>
+        <small>{n} {i===0&&n!==1?'hexes':units[i]+(n===1?'':'s')}{i===3?' closed':''}</small></div>)}</div>
       <h3>Badges <small>{earned} of {p.collection.length} earned</small></h3>
       <ul>{p.collection.map(b => <li key={b.id} className={b.earned ? 'earned' : ''}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d={symbols[b.id]}/></svg>
         <div><b>{b.name}</b><small>{b.metric === 'hexes' ? 'Explore '+b.goal+(b.goal===1?' hex':' hexes') : 'Earn '+b.goal+' Respect Points'}</small></div>
         <span>{b.earned ? '✓ Earned' : b.value+' / '+b.goal}</span>
       </li>)}</ul>
-      <button className="wipe" onClick={reset}>Delete my data</button>
-    </dialog>
-  </>
+
+      <h3>IOUs</h3>
+      {!ious.length&&!online.length&&<p>Help someone with a Favour to earn an IOU.</p>}
+      {[...ious,...online].map(f=><FavourCard key={f.id} f={f} actor="You" now={Date.now()} iou show={()=>{}}
+        dispatch={online.includes(f)?model.remote.dispatch:model.dispatch}/>)}
+    </>}
+  </dialog>
 }

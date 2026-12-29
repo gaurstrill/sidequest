@@ -58,10 +58,13 @@ type Props = {
   feed:{current:Feed}
   speed:{current:number}
   ready:boolean
+  planner:boolean
+  begin:()=>void
+  routeTo:{current?: (p:Place)=>void}
   api?:Provider
 }
 
-export function Navigation({scene,planning,ready,feed,speed,api=provider}:Props) {
+export function Navigation({planner,begin,routeTo,scene,planning,ready,feed,speed,api=provider}:Props) {
   const [trip,setTrip] = useState<Trip>()
   const [origin,setOrigin] = useState<Point>()
   const [query,setQuery] = useState('')
@@ -102,8 +105,9 @@ export function Navigation({scene,planning,ready,feed,speed,api=provider}:Props)
     setQuery('')
   }
   useEffect(()=>{
-    if (!ready && origin) close()
-  },[ready,origin])
+    if ((!ready || !planner) && origin) close()
+    if (ready && planner && !origin && !trip)open()
+  },[ready,planner,origin])
 
   useEffect(()=>{
     if (!origin || picking || (!destination && !searchable(query))) return
@@ -198,28 +202,37 @@ export function Navigation({scene,planning,ready,feed,speed,api=provider}:Props)
     }
   },[scene,routes,origin,destination])
 
+  useEffect(()=>{
+    routeTo.current=ready&&!trip?(place)=>{open();choose(place)}:undefined
+    return ()=>{routeTo.current=undefined}
+  },[ready,trip,origin])
   if (trip && scene.current) return <Guidance trip={trip} map={scene.current.map}
     api={api} feed={feed.current} speed={speed} stop={()=>setTrip(undefined)}/>
 
   function open() {
     const point = scene.current?.location?.point
     if (!point || origin) return
+    begin()
     planning.current = true
     setOrigin(point)
   }
 
+  if(!ready)return null
+  if(!origin)return <button className="search-icon" aria-label="Search" onClick={open}>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
+  </button>
   return <>
     <div className="route-search">
       <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         <circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/>
       </svg>
-      <input type="search" aria-label="Search near player" disabled={!ready}
+      <input autoFocus type="search" aria-label="Search near player" disabled={!ready}
         placeholder={ready?'Search nearby':'Location needed to search'}
         value={destination?.name ?? query} maxLength={config.maximumQuery}
         onFocus={e=>{open();e.target.select()}} onClick={open}
-        onKeyDown={e=>{if (e.key==='Escape') close()}}
+
         onChange={e=>{open();clear();setPicking(false);setDestination(undefined);setQuery(e.target.value)}}/>
-      {origin && <button aria-label="Close route planner" onClick={close}>×</button>}
+      {origin && <button aria-label="Close route planner" onClick={()=>history.back()}>×</button>}
     </div>
     {origin && <div className="planner" ref={panel} aria-label="Route preview">
     <header><b>{picking ? 'Tap a destination on the map' : destination?.name ?? 'Where to?'}</b></header>
@@ -246,6 +259,7 @@ export function Navigation({scene,planning,ready,feed,speed,api=provider}:Props)
           if (!destination) return
           setTrip({route:routes[selected],mode,end:destination.point})
           close()
+          history.back()
         }}>{routes[selected]?.steps?.length ? 'Start' : 'Directions unavailable'}</button>}
     </>}
     <small>© <a href="https://openrouteservice.org/" target="_blank" rel="noreferrer">openrouteservice.org</a> by HeiGIT | Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a></small>

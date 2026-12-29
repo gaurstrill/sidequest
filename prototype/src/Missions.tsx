@@ -1,6 +1,8 @@
 import {riftReward,type Scan} from '../../core/rifts'
 import { advance, dispatchPaid, type OrderAction } from '../../core/dispatch'
-import { questLink } from './invites'
+import {Orders} from './Orders'
+import {Rifts} from './Rifts'
+import type {Go,View} from './screens'
 import { SharedPanel, useSharedFavours } from './SharedFavours'
 import { ArriveCard, ArriveForm } from './Arrive'
 import type { Place } from '../../core/navigation'
@@ -13,7 +15,7 @@ import { rewards } from '../../core/rewards.config'
 import { favourConfig, questConfig, templates, visitRadius } from '../../core/missions.config'
 import { runner, unlocks } from '../../core/progress'
 import type { QuestRepository } from './questStorage'
-import { wallet, type Player } from '../../core/favours'
+import { type Player } from '../../core/favours'
 import { FavourForm, FavourCard } from './Favours'
 import { highlight, nearbyRoads, showHex } from './questMap'
 import './missions.css'
@@ -106,23 +108,29 @@ export function Celebration({award}: {award?: string[]}) {
   </div>
 }
 
-export function Missions({ model, scene, ready, onPick }: {onPick:()=>void,ready:boolean, model: ReturnType<typeof useJournal>, scene: Scene}) {
+export function Missions({ model, scene, ready, view, go, training, alex }: {training:boolean,alex:{current:boolean},view:View,go:Go,ready:boolean, model: ReturnType<typeof useJournal>, scene: Scene}) {
   const { journal, dispatch, position, picking, award } = model
   const [place,choose]=useState<Place>()
-  const [choosing,setChoosing]=useState(false)
-  const [page, setPage] = useState<'map'|'list'|'form'|'pick'|'new'|'explore'|'favour'|'arrive'>(model.server && questLink(location.hash)?'list':'map')
-  const [tab,setTab]=useState<'Active'|'Done'|'IOUs'>('Active')
+  const choosing=view.detail==='picking'
+  const setChoosing=(on:boolean)=>go(view.page,on?'picking':undefined)
+  const page=view.page==='me'||view.page==='settings'?'map':view.page
+  const setPage:Go=go
+  const detail=view.detail
+  const [tab,setTab]=useState<'Active'|'Done'>('Active')
+  useEffect(()=>{if(detail && model.journal.missions.some(m=>m.id===detail&&m.status==='active'))setTab('Active')},[detail])
   const [actor,setActor]=useState<Player>('You')
+  const players=training&&<div className="players">Playing as
+    {favourConfig.players.map(player=><button type="button" key={player} aria-pressed={player===actor}
+      onClick={()=>{setActor(player);alex.current=player==='Alex'}}>{player}</button>)}</div>
   const picker={place,choose,near:position.point??scene.current?.map.getCenter().toArray(),pick:()=>setChoosing(true)}
   useEffect(()=>{if (page==='map'||page==='new') choose(undefined)},[page])
   const sent=()=>{choose(undefined);setTab('Active');setPage('list')}
   const done=tab==='Done'
   const remote=model.remote
   const [local,setLocal]=useState(false)
-  const shared=model.server && !local ? remote : undefined
-  const simulator=!shared
+  const shared=model.server&&!local ? remote : undefined
   const synced=shared?.missions??[]
-  const balance=wallet(simulator?journal:{missions:synced,respect:0},actor)
+
   const [now, setNow] = useState(Date.now)
   const [type, setType] = useState<Draft['type']>('explore')
   const [title, setTitle] = useState('')
@@ -136,10 +144,10 @@ export function Missions({ model, scene, ready, onPick }: {onPick:()=>void,ready
   const [error, setError] = useState('')
   const dialog = useRef<HTMLDialogElement>(null)
   const pins = useRef(new Map<string,Marker>())
-  const visible=!simulator?[...synced,...journal.missions.filter(m=>m.type!=='favour')]:
-    journal.missions.filter(m=>actor==='You'||m.type==='favour')
+  const visible=shared?[...synced,...journal.missions.filter(m=>m.type!=='favour')]:
+    journal.missions
   const active = visible.filter(m => m.status === 'active')
-  const list = tab==='IOUs' ? balance.ious : done ? visible.filter(m => m.status !== 'active') : active
+  const list = done ? visible.filter(m => m.status !== 'active') : active
   const visits = active.some(m => m.type === 'visit')
   const hint = position.point || position.reason
     ? 'Visit missions need Excellent or Good accuracy. The current reading cannot verify a visit.'
@@ -180,18 +188,18 @@ export function Missions({ model, scene, ready, onPick }: {onPick:()=>void,ready
   useEffect(() => () => { for (const pin of pins.current.values()) pin.remove() }, [])
   useEffect(() => {
     const sheet = dialog.current!
-    if(choosing||page==='pick') onPick()
-    if (page==='map') setActor('You')
+
+
     setBusy(false)
     setError('')
     if (!choosing && page !== 'map' && page !== 'pick') {
-      sheet.showModal()
+
       sheet.scrollTop = 0
       setNow(Date.now())
       const timer = window.setInterval(() => setNow(Date.now()),1000)
       return () => clearInterval(timer)
     }
-    sheet.close()
+
     const map = scene.current?.map
     if ((!choosing && page !== 'pick') || !map) return
     picking.current = true
@@ -245,7 +253,7 @@ export function Missions({ model, scene, ready, onPick }: {onPick:()=>void,ready
       const quest=after?.missions.find(m=>m.id===id)
       if(quest?.status==='active' && quest.type==='explore' && quest.mystery) {
         setPage('map')
-        onPick();showHex(map,quest.mystery)
+        showHex(map,quest.mystery)
       }
     } catch(e) {
       if(!controller.signal.aborted) setError((e as Error).message)
@@ -255,31 +263,34 @@ export function Missions({ model, scene, ready, onPick }: {onPick:()=>void,ready
     if (remote.notice || remote.error || remote.invite) dialog.current?.scrollTo(0,0)
   },[remote.notice,remote.error,remote.invite])
   const toast = <Celebration award={award}/>
+  useEffect(()=>{if(detail)requestAnimationFrame(()=>{
+    dialog.current?.querySelector<HTMLElement>('.item[aria-expanded=true]')?.scrollIntoView({block:'center'})
+  })},[detail])
   const open = !choosing && page!=='map' && page!=='pick'
   const heading={arrive:"New Arrive quest",favour:'New favour',map:'Quests',list:'Quests',form:'Personal mission',pick:'Choose spot',new:'New quest',explore:'Explore'}
   const feedback=busy ? <p role="status">Checking nearby walking roads…</p> : error && <p role="alert">{error}</p>
   return <>
-    {choosing || page === 'pick' ? <div className="pick">Tap a spot on the map <button onClick={() => choosing?setChoosing(false):setPage('form')}>Cancel</button></div> :
-      <div className="mission-launch">
-        {visits && !position.visit && <div>{hint}</div>}
-        <button onClick={() => {setTab('Active');setPage('list')}}><Icon name="missions"/>Quests{active.length > 0 && <sup>{active.length}</sup>}</button>
-      </div>}
-    {!open && award && createPortal(toast,document.body)}
-    <dialog ref={dialog} className="missions" onCancel={() => setPage('map')} aria-label="Quests">
-      {open && toast}
+    {(choosing || page === 'pick') && <div className="pick">Tap a spot on the map <button onClick={() => choosing?setChoosing(false):history.back()}>Cancel</button></div>}
+    {award && createPortal(toast,document.body)}
+    <dialog ref={dialog} open={open} className="missions screen" aria-label="Quests">
       <header><h2>{heading[page]}</h2>
-        <button className="quiet" onClick={()=>setPage(page==='list'?'map':page==='new'?'list':'new')}>{page==='list'?'Close':'Back'}</button>
+        {page==='list'?<button className="primary" onClick={()=>setPage('new')}>＋ New quest</button>:<button className="quiet" onClick={()=>history.back()}>Back</button>}
       </header>
+      <div hidden={page!=='list'}>
+        <Orders model={model} detail={detail} go={go}/>
+        <h3>Rifts</h3>
+        <Rifts scene={scene} ready={ready} model={model} map={()=>go('map')} detail={detail} select={id=>go('list',id)}/>
+      </div>
       {page==='new' ? <div className="quest-types">
-        {Object.values(templates).map(t=><button key={t.name} className="starter" disabled={(actor==='Alex' && t.name!=='Favour')}
+        {Object.values(templates).map(t=><button key={t.name} className="starter"
           onClick={()=>{choose(undefined);setPage(t.name==='Favour'?'favour':t.name==='Arrive'?'arrive':'explore')}}>
           <Icon name={t.name==='Explore'?'missions':t.name==='Arrive'?'locate':'profile'}/>
           <div><b>{t.name}</b><small>{t.description}</small></div>
-          <span>{actor==='Alex' && t.name!=='Favour'?'You only':'Choose ›'}</span>
+          <span>Choose ›</span>
         </button>)}
-        {actor==='You' && <button className="quiet" onClick={()=>start('manual')}>Personal mission</button>}
+        <button className="quiet" onClick={()=>start('manual')}>Personal mission</button>
       </div> : page==='favour' ? shared && !shared.nickname?<SharedPanel shared={shared}/>:
-        <FavourForm actor={actor} shared={shared} dispatch={dispatch} picker={picker} sent={sent}/> :
+        <>{players}<FavourForm actor={actor} shared={shared} dispatch={dispatch} picker={picker} sent={sent}/></> :
         page==='arrive'?<ArriveForm picker={picker} dispatch={dispatch} sent={sent}/> : page==='explore' ? <div className="explore-choice">
         <h3>Clear new hexes</h3>
         <p>Choose a goal to start. Only newly explored hexes count.</p>
@@ -308,37 +319,34 @@ export function Missions({ model, scene, ready, onPick }: {onPick:()=>void,ready
         <button>Create mission · +{rewards[type]} RP</button>
       </form> : <>
         {shared && <SharedPanel shared={shared}/>}
-        {model.server && import.meta.env.DEV && <button className="quiet" onClick={()=>{
-          setActor('You');setLocal(!local);setTab('Active')
-        }}>{local?'Use online Favours':'Use local players'}</button>}
-        {simulator && <div className="players">Playing as:
-          {favourConfig.players.map(player=><button key={player} aria-pressed={player===actor}
-            onClick={()=>{setActor(player);setTab('Active');setError('')}}>{player}</button>)}</div>}
-        <div className="quest-balance"><b>{shared?.points??balance.points} Connection Points</b>
-          {actor==='You' && <small>{journal.respect} Respect Points</small>}</div>
-        <nav>{(['Active','Done','IOUs'] as const).map(label=><button key={label} aria-pressed={tab===label}
+        <h3>My quests</h3>
+        {model.server&&import.meta.env.DEV&&<button onClick={()=>setLocal(!local)}>{local?'Use online Favours':'Use local Favours'}</button>}
+        <nav>{(['Active','Done'] as const).map(label=><button key={label} aria-pressed={tab===label}
           onClick={()=>setTab(label)}>{label}</button>)}</nav>
-        {!list.length && <p>{tab==='IOUs'?'Confirmed favours you helped with will appear here.':done?
-          'Closed quests will appear here.':actor==='Alex'?'No active favours. Ask for a hand.':'Ready for a small adventure? Start with three new hexes.'}</p>}
+        {!list.length && <p>{done?'Completed and expired quests appear here.':'No active quests. Try exploring three new hexes.'}</p>}
         {feedback}
         {tab==='Active' && visits && !position.visit && <p>{hint}</p>}
-        {list.map(m=>m.type==='arrive'?<ArriveCard key={m.id} m={m} now={now} dispatch={dispatch}
-          weak={!position.visit && !!position.reason}/>:m.type==='favour' ? <FavourCard key={actor+m.id} f={m} actor={actor} shared={shared}
-          show={hex=>{onPick();if(scene.current)showHex(scene.current.map,hex);setPage('map')}}
-          dispatch={shared?.dispatch??dispatch} now={now} iou={tab==='IOUs'}/> : <article key={m.id}>
+        {list.map(m=><div key={m.id}>
+          <button className="item" aria-expanded={detail===m.id} onClick={()=>go('list',detail===m.id?undefined:m.id)}>
+            <i><Icon name="missions"/></i><span>{m.title}<small>{m.type==='favour'?'Favour · '+m.phase:m.type==='arrive'?'Arrive · '+m.count+' of '+m.goal+' this week':names[m.type]+' · '+(m.type==='explore'?m.progress+'/'+m.goal:m.status)}</small></span>
+          </button>
+          {detail===m.id&&(m.type==='arrive'?<> <button onClick={()=>{go('map');scene.current?.map.easeTo({center:m.target})}}>Show on map</button><ArriveCard key={m.id} m={m} now={now} dispatch={dispatch}
+          weak={!position.visit && !!position.reason}/></>:m.type==='favour' ? <>{players}<FavourCard key={actor+m.id} f={m} actor={actor} shared={shared}
+          show={hex=>{if(scene.current)showHex(scene.current.map,hex);setPage('map')}}
+          dispatch={shared?.dispatch??dispatch} now={now} iou={false}/></> : <article key={m.id}>
           <small>{names[m.type]} · {m.status === 'active' ? remaining(m.deadline,now) : m.status} {m.status !== 'expired' && '· +'+m.reward+' RP'}</small>
           <h3>{m.title}</h3>
           {m.status==='active' && m.mystery ? <>
             <div>{range(centre(m.mystery),position)} · Explore the highlighted hex</div>
             <small>{safety}</small>
-            <nav><button onClick={()=>{onPick();if(scene.current)showHex(scene.current.map,m.mystery!);setPage('map')}}>Show on map</button>
+            <nav><button onClick={()=>{if(scene.current)showHex(scene.current.map,m.mystery!);setPage('map')}}>Show on map</button>
             <button disabled={busy} className="quiet" onClick={()=>mystery(m.id)}>Swap</button></nav>
           </> : m.type==='explore' && <div>{m.progress} of {m.goal} hexes<progress max={m.goal} value={m.progress}/></div>}
-          {m.status==='active' && m.type==='visit' && <div>{range(m.target,position)} · {m.mustLeave ? 'Leave the area and return' : 'Reach within '+visitRadius+' m'}</div>}
+          {m.status==='active' && m.type==='visit' && <div><button onClick={()=>{go('map');scene.current?.map.easeTo({center:m.target})}}>Show on map</button>{range(m.target,position)} · {m.mustLeave ? 'Leave the area and return' : 'Reach within '+visitRadius+' m'}</div>}
           <footer>{m.type==='manual' && !done && <label><input type="checkbox" checked={false} onChange={()=>dispatch({kind:'manual',id:m.id})}/> Mark complete</label>}
           <button className="quiet" aria-label={'Delete '+m.title} onClick={()=>{if(window.confirm('Delete this quest? Earned points stay in your profile.')) dispatch({kind:'delete',id:m.id})}}>Delete</button></footer>
         </article>)}
-        <div className="create"><button onClick={()=>setPage('new')}>+ New quest</button></div>
+        </div>)}
       </>}
     </dialog>
   </>

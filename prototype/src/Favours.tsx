@@ -75,7 +75,7 @@ export function FavourCard({actor,dispatch,f,now,iou,show,shared}:Props & {share
     <h3>{f.title}</h3>
     {f.reached && actor===f.sender && <b role="status">{f.helper} reached the destination hex.</b>}
     {f.place && <div>{f.place}</div>}
-    {f.hex && <button className="quiet" onClick={()=>show(f.hex!)}>Show hex</button>}
+    {f.hex && <button className="quiet" onClick={()=>show(f.hex!)}>Show on map</button>}
     {f.deadline!==undefined && f.status==='active' && <small>By {new Date(f.deadline).toLocaleString()}</small>}
     <div className="promise">{f.phase==='confirmed'?'IOU':'In return'} · <b>{f.offer}</b></div>
     {f.phase==='countered' && <div>Proposed instead · <b>{f.counter}</b></div>}

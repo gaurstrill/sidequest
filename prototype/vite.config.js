@@ -10,7 +10,7 @@ export default defineConfig(({mode,command,isPreview})=>{
     throw Error('Set the Supabase project URL and a publishable key together.')
   return {
   base: demo?'/sidequest/':'/',
-  define: {'import.meta.env.SQ_PUBLIC':JSON.stringify(url?{url,key}:null)},
+  define: {'import.meta.env.SQ_VERSION':JSON.stringify(process.env.GITHUB_SHA?.slice(0,7) || new Date().toISOString().slice(0,10)), 'import.meta.env.SQ_PUBLIC':JSON.stringify(url?{url,key}:null)},
   plugins: demo?[]:[orsProxy(import.meta.dirname)],
   server: { cors: false, host: 'localhost', fs: { allow: ['.', '../core'] } },
   preview: { host: 'localhost' },

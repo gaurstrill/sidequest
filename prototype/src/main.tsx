@@ -1,7 +1,13 @@
 import {daylight} from '../../core/rifts'
-import { RunnerHome, Promotion } from './RunnerHome'
+import { Promotion } from './Runner'
+import {today} from '../../core/dispatch'
+import {centre} from '../../core/cells'
+import type {Place} from '../../core/navigation'
+import {actionCard} from './action'
+import {showHex} from './questMap'
+import {useScreens} from './screens'
 import { Intro } from './Intro'
-import { canRestoreGps, introSeen, rememberMode, watchGps, type Mode, unavailable } from './locationMode'
+import { canRestoreGps, rememberIntro, introSeen, rememberMode, watchGps, type Mode, unavailable } from './locationMode'
 import { questLink } from './invites'
 import { connect } from './onlineFavours'
 import { useEffect, useRef, useState } from 'react'
@@ -26,6 +32,7 @@ import { Navigation } from './Navigation'
 import { createPlayer } from './player'
 
 import './game.css'
+import './tabs.css'
 
 // Bundle the module worker explicitly so it survives Vite dependency optimisation.
 applyInterface()
@@ -52,7 +59,17 @@ function App() {
   const [initial] = useState(()=>deviceQuests.load(Date.now()))
   const [practice]=useState(()=>trainingStore.load(Date.now()))
   const [training,setTraining]=useState(false)
-  const [home,setHome]=useState(!invitation)
+  const {view,go}=useScreens(!!invitation)
+  const [compact,collapse]=useState(false)
+  const [trackingId,track]=useState<string>()
+  const [clock,setClock]=useState(Date.now)
+  const [sound,setSound]=useState(()=>{try{return localStorage.getItem('sidequest.sound')==='on'}catch{return false}})
+  const audio=useRef<AudioContext|null>(null)
+  const routeTo=useRef<{current?:(place:Place)=>void}>({}).current
+  useEffect(()=>{
+    const timer=setInterval(()=>setClock(Date.now()),1000)
+    return ()=>clearInterval(timer)
+  },[])
   const [previous,setPrevious]=useState(()=>{
     const from=initial.previousLevel
     const to=runner(initial.cells.size,initial.journal).level
@@ -87,6 +104,7 @@ function App() {
     setMode(next)
   }
   useEffect(()=>{
+    if(first)rememberIntro()
     if(first || invitation) return
     let cancelled=false
     void canRestoreGps().then(granted=>{
@@ -132,6 +150,7 @@ function App() {
       setMapStatus('')
     })
     map.addControl(new AttributionControl({ compact: false }), 'bottom-right')
+    map.on('rotate',()=>map.getContainer().classList.toggle('rotated',Math.abs(map.getBearing())>.01))
     map.addControl(new NavigationControl({ showCompass: true }), 'top-right')
     const view: Scene = { map }
     scene.current = view
@@ -304,64 +323,80 @@ function App() {
     if(training){setTraining(false);chooseMode('paused')}
     else chooseMode('simulated')
   }
-  return <main>
-    <RunnerHome scene={scene} ready={!mapStatus} status={status} model={model} stats={stats} training={training} previous={previous}
-      open={home} map={()=>setHome(false)} switchTrack={switchTrack}/>
-    <div id="map" ref={container} aria-label="Exploration map" />
-    {import.meta.env.DEV && import.meta.env.SQ_ROUTES && <Navigation feed={feed} speed={speed} scene={scene} planning={planning} ready={hasFix && !mapStatus && !mapError}/>}
-    <button className="hud" aria-label={`Open profile, level ${stats.level}`}
-      onClick={()=>document.querySelector<HTMLDialogElement>('dialog.profile')?.showModal()}>
-      <Crest/>
-      <div className="identity"><h1>Sidequest</h1>
-        <div className="rank">LVL {stats.level}<progress aria-label="Level progress" max={stats.step} value={stats.within}/></div>
-      </div>
-      <div className="score"><b>{count}</b>Hexes</div>
-      <div className="score"><b>{stats.xp}</b>XP</div>
-      <div className="score"><b>{stats.respect}</b>RP</div>
-    </button>
-    <button className="locate" aria-label="Recentre" title="Recentre" disabled={!hasFix} onClick={() => player.current?.recentre()}><Icon name="locate"/></button>
-    <div className="console">
-      <details className="sim-tools"><summary>Training</summary><div className="dev">
-        <label><input type="checkbox" checked={simulate}
-          onChange={event => chooseMode(event.target.checked?'simulated':'paused')} /> Training mode</label>
-        {simulate && <>
-          <label>Train as <select defaultValue="You" onChange={e=>{
-            alex.current=e.target.value==='Alex'
-            setStatus(alex.current?'Tap the map as Alex to check a favour.':'Tap the map to move.')
-          }}><option>You</option><option>Alex</option></select></label>
-          <label>Speed <select defaultValue={speed.current} onChange={event => {
-            speed.current = Number(event.target.value)
-          }}>
-            <option value="5">Walking · 5 km/h</option>
-            <option value="60">Driving · 60 km/h</option>
-          </select></label>
-          <label>Accuracy <select defaultValue={simulatedAccuracy.current} onChange={event => {
-            simulatedAccuracy.current = Number(event.target.value)
-            sample.current?.()
-          }}>
-            {[10, 40, 80, 135, 300].map(m => <option key={m} value={m}>{m} m</option>)}
-          </select></label>
-          <button onClick={() => sample.current?.()}>Send reading</button>
-        </>}
-      </div></details>
-      <div className="readout">
-      {import.meta.env.DEV && !server && <p>Supabase off · Local You/Alex Favours</p>}
-      {import.meta.env.DEV && !import.meta.env.SQ_ROUTES && <p>Navigation off · No routing key</p>}
-      <div className="mode" aria-live="polite" aria-atomic="true">{mode==='paused'?(training?'Training paused':'Real play · Paused'):(simulate?'Training':'GPS')+' · '+quality}</div>
-      {mapError ? <p role="alert">{mapError}</p> : mapStatus && <p>{mapStatus}</p>}
-      <p role="status">{status}</p>
-      {retained !== undefined && <LastFix time={retained} />}
-      {!saved && <p>Progress could not be saved on this device.</p>}
-      </div>
-      <div className="location-actions">
-        <button className="home-link" onClick={()=>setHome(true)}>Home</button>
-        {mode==='gps' && retry && <button onClick={()=>restart.current?.()}>Try again</button>}
-        {mode!=='gps' && <button onClick={()=>chooseMode('gps')}>Use my location</button>}
-        {mode==='gps' && <button onClick={()=>chooseMode('simulated')}>{retry?'Try Training':'Training'}</button>}
-        <Intro awakened={!!model.journal.rifts} rank={stats.rank} first={first} saved={saved} online={!!server} choose={chooseMode}/>
-      </div>
-      <div className="dock">
-      <Profile p={stats} training={training} award={model.award} reset={async() => {
+  const me=view.page==='me'||view.page==='settings'
+  const picking=view.page==='pick'||view.detail==='picking'
+  const shown=view.page==='map'||picking
+  const card=actionCard({quests:[...model.remote.missions,...model.journal.missions],
+    day:model.journal.dispatch??today(clock),rifts:model.journal.rifts,point:model.position.point,
+    off:mode==='paused',weak:!hasFix||!model.position.visit,now:clock,tracking:trackingId,status:hasFix&&!model.position.visit&&status==='Exploring'?'Approximate location. Waiting for better GPS.':status})
+  function act(){
+    if(card.kind==='off')chooseMode('gps')
+    else if(card.kind==='rift'&&card.hex&&card.label==='Go there'){
+      if(routeTo.current)routeTo.current({name:card.title,point:centre(card.hex)})
+      else if(scene.current){showHex(scene.current.map,card.hex);track(card.hex)}
+    }else go('list',card.detail)
+  }
+  function chime(){
+    if(!window.AudioContext)return
+    const ctx=audio.current??=new AudioContext()
+    const tone=ctx.createOscillator(),volume=ctx.createGain()
+    tone.frequency.value=640
+    volume.gain.setValueAtTime(.06,ctx.currentTime)
+    volume.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.14)
+    tone.connect(volume).connect(ctx.destination)
+    tone.start()
+    tone.stop(ctx.currentTime+.15)
+  }
+  useEffect(()=>{if(sound&&model.award)chime()},[model.award])
+  useEffect(()=>track(undefined),[training])
+  const play=<div className="play">
+    <p>{mode==='paused'?'Location off':(simulate?'Training':'GPS')+' · '+quality}<br/>{status}</p>
+    <button className="line" onClick={()=>chooseMode(mode==='gps'&&!retry?'paused':'gps')}>{mode==='gps'?retry?'Try again':'Pause GPS':'Use my location'}<span>›</span></button>
+    <button className="line" role="switch" aria-checked={training} onClick={switchTrack}>Training <b>{training?'On':'Off'}</b></button>
+    {training&&<>
+      <label>Speed<select defaultValue={speed.current} onChange={e=>speed.current=Number(e.target.value)}>
+        <option value="5">Walk · 5 km/h</option><option value="60">Drive · 60 km/h</option>
+      </select></label>
+      <button className="line" onClick={()=>sample.current?.()}>Send reading</button>
+    </>}
+    <details><summary>Location permission help</summary>Open this site’s settings in your browser, allow Location and try again. Keep the app open to explore.</details>
+    {import.meta.env.DEV&&<>
+      <h3>Developer</h3><p>Supabase · {server?'Configured':'Not configured'}</p>
+      {training&&<label>Accuracy<select defaultValue={simulatedAccuracy.current} onChange={e=>{
+        simulatedAccuracy.current=Number(e.target.value);sample.current?.()
+      }}>{[10,40,80,135,300].map(n=><option key={n} value={n}>{n} m</option>)}</select></label>}
+    </>}
+  </div>
+  return <main className={shown?'on-map':'on-screen'}>
+    <div id="map" inert={!shown} ref={container} aria-label="Exploration map" />
+    {import.meta.env.DEV && import.meta.env.SQ_ROUTES && <Navigation planner={view.page==='map'&&view.detail==='planner'} begin={()=>go('map','planner')} routeTo={routeTo} feed={feed} speed={speed} scene={scene} planning={planning} ready={hasFix && !mapStatus && !mapError}/>}
+    {view.page==='settings'&&view.detail==='help'&&<Intro awakened={!!model.journal.rifts} rank={stats.rank} saved={saved} online={!!server} close={()=>history.back()}/>}
+    {training&&<button className="training-tag" onClick={switchTrack}>Training · {alex.current?'Alex · ':''}Exit</button>}
+    <button tabIndex={shown?0:-1} className="locate" aria-label="Recentre" title="Recentre" disabled={!hasFix} onClick={()=>player.current?.recentre()}><Icon name="locate"/></button>
+    {shown&&!picking&&<div className="action-card" data-state={card.kind}>
+      <button className="fold" aria-expanded={!compact} onClick={()=>collapse(!compact)}>
+        <Crest/><b>{first&&card.kind==='off'&&!stats.stats.Power?'You are Rank '+stats.rank+'.':card.title}</b><span aria-hidden="true">{compact?'⌃':'⌄'}</span>
+      </button>
+      {!compact&&<>
+        {card.note&&<p>{card.note}</p>}
+        {card.kind==='waiting'&&<small>{quality}</small>}
+        {retained!==undefined&&<LastFix time={retained}/>}
+        {mapError&&<p role="alert">{mapError}</p>}
+        {!saved&&<p role="alert">Progress could not be saved on this device.</p>}
+        <div className="actions">
+          {card.label&&<button className="primary" onClick={act}>{card.label}</button>}
+          {retry&&card.kind==='waiting'&&<button className="primary" onClick={()=>chooseMode('gps')}>Try again</button>}
+          {(card.kind==='off'||(retry&&card.kind==='waiting'))&&<button onClick={()=>chooseMode('simulated')}>Try Training</button>}
+        </div>
+      </>}
+    </div>}
+    <Missions key={String(training)} alex={alex} training={training} view={view} go={go} model={model} scene={scene} ready={!mapStatus}/>
+    {me&&<Profile p={stats} previous={previous} play={play} model={model} training={training} settings={view.page==='settings'} go={go}
+      sound={sound} toggle={()=>{
+        if(!sound)chime()
+        setSound(!sound)
+        try{localStorage.setItem('sidequest.sound',sound?'off':'on')}catch{/* Session only */}
+      }} reset={async()=>{
           const scope=repository.favours?'Your anonymous account, reports, blocks, points and IOUs will be deleted. Shared Favours and their IOUs disappear for both people. The other person keeps earned points.':'Only local data can be removed in this build.'
           if (!window.confirm('Delete real and Training progress and all quests? '+scope+' This cannot be undone.')) return
           try {await real.remote.erase()} catch(e) {
@@ -369,6 +404,9 @@ function App() {
             return
           }
           chooseMode('paused')
+          setTraining(false)
+          go('map')
+          setSound(false)
           setStatus('Exploration paused.')
           tracking.current = {}
           initial.cells.clear()
@@ -377,15 +415,15 @@ function App() {
           setPrevious(undefined)
           real.dispatch({kind:'reset'})
           practiceModel.dispatch({kind:'reset'})
-          try { clearProgress(localStorage) } catch {setSaved(false)}
-        }}/>
-      <button className="start" onClick={()=>chooseMode(mode==='paused'?'simulated':'paused')}>
-        <Icon name={mode==='paused'?'play':'pause'}/>{mode==='paused'?'Training':'Pause'}
-      </button>
-        <Missions key={String(training)} onPick={()=>setHome(false)} model={model} scene={scene} ready={!mapStatus && !mapError}/>
-      </div>
-    </div>
-    <Promotion key={String(training)} stats={stats} training={training}/>
+          try { clearProgress(localStorage);localStorage.removeItem('sidequest.sound') } catch {setSaved(false)}
+        }}/>}
+    <nav className="tabs" aria-label="Main">
+      {(['map','list','me'] as const).map((tab,i)=><button key={tab}
+        aria-current={(shown?0:me?2:1)===i?'page':undefined} onClick={()=>go(tab)}>
+        <Icon name={tab==='map'?'map':tab==='list'?'missions':'profile'}/>{['Map','Quests','Me'][i]}
+      </button>)}
+    </nav>
+    <Promotion key={'promotion'+training} stats={stats} training={training}/>
   </main>
 }
 

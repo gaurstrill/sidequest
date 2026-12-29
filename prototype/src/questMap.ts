@@ -13,8 +13,6 @@ export function showHex(map:LibreMap,id:string) {
 
 // Only read the existing map tiles. No player coordinates go to a quest service.
 export async function nearbyRoads(map:LibreMap,point:Point,signal:AbortSignal):Promise<Road[]> {
-  const roads=map.getStyle().layers.find(l=>'source-layer' in l && l['source-layer']==='transportation')
-  if (!roads || !('source' in roads)) throw Error('Road data is unavailable here.')
   map.jumpTo({center:point,zoom:config.mapZoom})
   await new Promise<void>((resolve,reject)=>{
     const timer=setTimeout(()=>finish(true),config.loadMs)
@@ -30,6 +28,12 @@ export async function nearbyRoads(map:LibreMap,point:Point,signal:AbortSignal):P
     signal.addEventListener('abort',cancel)
     map.triggerRepaint()
   })
+  return loadedRoads(map)
+}
+
+export function loadedRoads(map:LibreMap):Road[] {
+  const roads=map.getStyle().layers.find(l=>'source-layer' in l && l['source-layer']==='transportation')
+  if (!roads || !('source' in roads)) throw Error('Road data is unavailable here.')
   const results:Road[]=[]
   for (const f of map.querySourceFeatures(roads.source,{sourceLayer:'transportation',
     filter:['in','class','path','minor']})) {

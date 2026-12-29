@@ -1,18 +1,15 @@
-.runner-home,.promotion {
+.promotion {
   box-sizing:border-box; width:min(480px,calc(100vw - 24px)); max-width:none;
   max-height:calc(100dvh - 32px); padding:22px; border:1px solid var(--edge);
   border-radius:26px; color:var(--text); background:var(--panel); box-shadow:var(--shadow);
   font:15px/1.35 system-ui; overscroll-behavior:contain;
 }
-.runner-home::backdrop,.promotion::backdrop { background:var(--stepBackdrop); backdrop-filter:blur(3px); }
-.runner-home header,.runner-home nav,.dispatch-title,.runner-card,.order-detail div {
+.promotion::backdrop { background:var(--stepBackdrop); backdrop-filter:blur(3px); }
+.runner-card {
   display:flex; gap:8px; align-items:center;
 }
-.runner-home button,.promotion button { min-height:44px; padding:9px; color:var(--text); background:var(--tile); border-radius:12px; font-size:14px; }
-.runner-home button:hover,.promotion button:hover { box-shadow:inset 0 0 0 1px var(--grass); }
-.runner-home header svg { width:34px; height:36px; }
-.runner-home header b { margin-right:auto; font:italic 950 18px/1 system-ui; letter-spacing:-.06em; }
-.runner-home header button { width:auto; min-width:44px; padding:8px 12px; }
+.promotion button { min-height:44px; padding:9px; color:var(--text); background:var(--tile); border-radius:12px; font-size:14px; }
+.promotion button:hover { box-shadow:inset 0 0 0 1px var(--grass); }
 .runner-card {
   margin-top:16px; border-radius:18px; padding:16px; gap:22px;
   background:repeating-linear-gradient(124deg,transparent 0 14px,var(--stripe) 14px 16px),linear-gradient(100deg,var(--levelCard),var(--dock));
@@ -22,25 +19,10 @@
 .insignia svg { width:100%; grid-area:1/1; }
 .insignia b { grid-area:1/1; font:italic 950 48px/1 system-ui; margin-right:4px; }
 .runner-card>div+div { flex:1; }
-.runner-home small,.promotion small { display:block; color:var(--ice); text-transform:uppercase; letter-spacing:.095em; font:750 11px/1.45 ui-monospace,monospace; }
-.runner-home h2,.promotion h2 { margin:0; color:var(--text); font-weight:850; }
+.promotion small { display:block; color:var(--ice); text-transform:uppercase; letter-spacing:.095em; font:750 11px/1.45 ui-monospace,monospace; }
+.promotion h2 { margin:0; color:var(--text); font-weight:850; }
 .runner-card h2 { font-size:30px; }
 .runner-card progress { display:block; height:9px; width:100%; margin:4px 0; }
-.runner-card span,.dispatch-title span,.runner-home p { font-size:13px; color:var(--muted); }
-.runner-stats { display:grid; grid-template-columns:repeat(4,1fr); margin:16px 0 22px; }
-.runner-stats div { text-align:center; color:var(--muted); font-size:12px; }
-.runner-stats div+div { border-left:1px solid var(--edge); }
-.runner-stats b { display:block; color:var(--text); font-size:19px; }
-.dispatch-title { justify-content:space-between; margin:10px 0; }
-.orders { display:grid; gap:7px; }
-.orders button { display:grid; grid-template-columns:34px 1fr auto; gap:10px; align-items:center; padding:12px; text-align:left; }
-.orders button[aria-expanded=true] { box-shadow:inset 0 0 0 1.5px var(--ice); }
-.orders button b { color:var(--respect); font-size:13px; }
-.order-symbol { display:grid; place-items:center; border-radius:11px; background:var(--ink); font:22px/36px system-ui; color:var(--grass); }
-.order-detail { padding:12px 0; }
-.runner-home .dispatch-note { text-align:center; margin:14px 0; }
-.runner-home .next-move { font-size:17px; padding:14px; font-weight:850; color:var(--ink); background:var(--grass); margin-bottom:10px; }
-.next-move span { margin-left:6px; }
 .promotion { text-align:center; padding:32px; width:min(340px,92vw); }
 .promotion .insignia { margin:14px auto; width:134px; }
 .promotion h2 { font-size:40px; margin-bottom:18px; }
@@ -53,16 +35,9 @@
   @keyframes signal-in { from { opacity:0; transform:translateY(18px) scale(.75) } }
 }
 @media(max-width:500px),(max-height:760px) {
-  .runner-home { padding:14px; max-height:calc(100dvh - 16px); }
   .runner-card { margin-top:10px; padding:12px; gap:14px; }
   .runner-card .insignia { width:72px; }
-  .runner-stats { margin:12px 0; }
-  .orders button { padding:9px; }
-  .runner-home .dispatch-note { font-size:12px; margin:10px 0; }
 }
-.location-actions .home-link { width:auto; }
-main dialog.profile .balances { grid-template-columns:repeat(3,1fr); }
-main dialog.profile .balances div { padding:8px; font-size:12px; }
 .rift-pin {
   width:30px; height:30px; display:grid; place-items:center; border-radius:50%;
   background:var(--ink); color:var(--ice); border:2px solid var(--grass);
@@ -75,9 +50,3 @@ main dialog.profile .balances div { padding:8px; font-size:12px; }
   .rift-pin::before { animation:rift-pulse 1.8s ease-out infinite; }
   @keyframes rift-pulse { to { transform:rotate(105deg) scale(1.7); opacity:0; } }
 }
-.runner-home .rift-toggle { display:flex; justify-content:space-between; color:var(--ice); align-items:center; }
-.rifts { margin:12px 0; }
-.rift-row { display:grid; grid-template-columns:1fr 86px; gap:6px; margin-top:5px; }
-.rift-row button:first-child { text-align:left; }
-.rifts p,.runner-home .rift-note { margin:8px 0; }
-.rifts button:disabled { opacity:.65; }

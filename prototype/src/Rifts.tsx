@@ -1,17 +1,17 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Map as LibreMap } from 'maplibre-gl'
 import { centre, distance } from '../../core/cells'
 import { daylight, tiers, type Tier } from '../../core/rifts'
 import { riftRules } from '../../core/rewards.config'
-import { glowRifts, nearbyRoads, showHex } from './questMap'
+import { glowRifts, loadedRoads, nearbyRoads, showHex } from './questMap'
 import type { useJournal } from './Missions'
 
-export type RiftView={
-  scene:{current:{map:LibreMap}|null}, ready:boolean, status:string
+type RiftView={
+  scene:{current:{map:LibreMap}|null}, ready:boolean
 }
-type Props=RiftView & {children:ReactNode,model:ReturnType<typeof useJournal>,map:()=>void,open:boolean}
+type Props=RiftView & {detail?:string,select:(id?:string)=>void,model:ReturnType<typeof useJournal>,map:()=>void}
 
-export function Rifts({children,scene,ready,status,model,map,open}:Props) {
+export function Rifts({detail,select,scene,ready,model,map}:Props) {
   const {journal,position,cells,dispatch}=model
   const r=journal.rifts
   const [light,setLight]=useState(()=>daylight(Date.now()))
@@ -21,7 +21,7 @@ export function Rifts({children,scene,ready,status,model,map,open}:Props) {
   const latest=useRef(position)
   latest.current=position
   const attempted=useRef<string | undefined>(undefined)
-  const [expanded,expand]=useState(false)
+
   const slots=r?.slots
   const missing=tiers.some(t=>!slots?.[t])
   const date=r?.date
@@ -69,41 +69,54 @@ export function Rifts({children,scene,ready,status,model,map,open}:Props) {
     }
   }
   useEffect(()=>{
-    if(!light||!open||!date||!ready||!hasPoint||!missing||attempted.current===date)return
+    if(!light||!date||!ready||!hasPoint||!missing||attempted.current===date)return
     attempted.current=date
-    expand(true)
-    void search()
-  },[date,light,hasPoint,ready,open,missing])
 
-  if(!light)return <><p className="rift-note">Rifts are hidden until 6 am.</p>{children}</>
-  if(!r)return <><p className="rift-note">Starter rift · One qualifying reading closes it. {status}</p>{children}</>
-  function show(hex:string){
-    if(!scene.current||!daylight(Date.now()))return
-    map()
-    showHex(scene.current.map,hex)
-  }
-  return <><div className="rifts">
-    <button className="rift-toggle" aria-expanded={expanded} onClick={()=>expand(!expanded)}>
-      <b>Rifts · {targets.length} open</b><span>{expanded?'Daily orders ↩':'Show +'}</span>
-    </button>
-    {expanded&&<>
-      <p>Enter the target and explore the listed number of new hexes, including it. Rifts close at midnight. Don't enter private or unsafe areas.</p>
-      {tiers.map(tier=>{
-        const s=slots?.[tier]
-        if(!s)return null
-        if('closed' in s)return <p key={tier}>{tier} · Closed · +{riftRules.bands[tier].reward} RP</p>
-        const metres=position.point?Math.round(distance(position.point,centre(s.hex))):undefined
-        return <div key={tier} className="rift-row">
-          <button onClick={()=>show(s.hex)}>
-            <b>{tier} · {metres===undefined?'Show on map':metres+' m'} · {riftRules.bands[tier].reward} RP</b>
-            <small>{s.entered?'Entered':'Enter hex'} · {s.count}/{s.goal} new</small>
-          </button>
-          <button disabled={!hasPoint||busy||s.swapped||!ready} onClick={()=>search(tier)}>{s.swapped?'Swapped':'Swap'}</button>
-        </div>
-      })}
-      <p role="status">{!hasPoint?'Open Map and start GPS or Training.':!ready?'Waiting for road data.':busy?'Checking roads…':message}</p>
-      {missing&&<button disabled={!ready||busy||!hasPoint} onClick={()=>search()}>Check nearby roads</button>}
-    </>}
-  </div>
-  {expanded?<button className="next-move" onClick={()=>targets.length?show(targets[0].hex):expand(false)}>Next move →</button>:children}</>
+    void search()
+  },[date,light,hasPoint,ready,missing])
+
+  // Retry missing tiers when more tiles arrive, without moving the camera.
+  useEffect(()=>{
+    const map=scene.current?.map
+    if(!map||!ready||!light||!missing||!date||!hasPoint||busy)return
+    const sub=map.on('idle',()=>{
+      const origin=latest.current.point
+      if(!origin||!daylight(Date.now()))return
+      try{
+        const roads=loadedRoads(map)
+        if(dispatch({kind:'scan',origin,date,roads,explored:cells,random:Math.random()}))setMessage('')
+      }catch{setMessage('Road data unavailable.')}
+    })
+    return ()=>sub.unsubscribe()
+  },[scene,ready,light,missing,date,hasPoint,busy,cells])
+
+  if(!light)return <p>Rifts are hidden until 6 am.</p>
+  if(!r)return <p>Start GPS or Training to find your first rift.</p>
+  return <>
+    {tiers.map(tier=>{
+      const s=slots?.[tier]
+      if(!s)return null
+      const id='rift'+tier
+      const name=tier+'-rank rift'
+      const reward=riftRules.bands[tier].reward+' RP'
+      if('closed' in s)return <p key={tier}>{name} · Closed · +{reward}</p>
+      const range=position.point?Math.round(distance(position.point,centre(s.hex)))+' m':'Distance unavailable'
+      return <div key={tier}>
+        <button className="item" aria-expanded={detail===id} onClick={()=>select(detail===id?undefined:id)}>
+          <i>{tier}</i><span>{name}<small>{range} · {reward}</small></span>
+        </button>
+        {detail===id&&<article>
+          <b>{s.entered?'Entered':'Enter this hex'} · {s.count}/{s.goal} new hexes</b>
+          <p>Explore {s.goal} new {s.goal===1?'hex':'hexes'}, including this one, before midnight. Don't enter private or unsafe areas.</p>
+          <nav><button onClick={()=>{
+            if(!scene.current||!daylight(Date.now()))return
+            map()
+            showHex(scene.current.map,s.hex)
+          }}>Show on map</button>
+          <button disabled={!hasPoint||busy||s.swapped||!ready} onClick={()=>search(tier)}>{s.swapped?'Swapped':'Swap'}</button></nav>
+        </article>}
+      </div>
+    })}
+    {(!hasPoint||!ready||busy||message||missing)&&<p role="status">{!hasPoint?'Waiting for location.':!ready?'Waiting for road data.':busy?'Checking roads…':message||(missing?'No other eligible roads nearby.':'')}</p>}
+  </>
 }
