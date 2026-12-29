@@ -35,6 +35,12 @@ node prototype/check-build.mjs
 
 The build runs strict TypeScript checks and writes static files to `prototype/dist`. Without a routing key the last command checks only for the credential variable name. The [GitHub workflow](.github/workflows/pull-request.yml) installs both lockfiles, tests and builds on pull requests and pushes to main.
 
+## Preview the Pages build
+
+After building, run `npm run preview --prefix prototype` and open [the demo](http://localhost:4173/sidequest/). Simulation is already on. Tap the map or use the arrow keys. The You/Alex switch is in Quests. The demo ignores integration keys and never requests GPS.
+
+The [Pages workflow](.github/workflows/pages.yml) runs only by manual dispatch. Select GitHub Actions as the repository's Pages source before the first deployment. Pull requests and pushes do not publish the site.
+
 ## Optional services
 
 Create an ignored `prototype/.env.local` only if you want integrations. Restart Vite after changing it. Never commit credentials.
@@ -47,7 +53,7 @@ Create an ignored `prototype/.env.local` only if you want integrations. Restart 
 ## Known limits
 
 - **Live Supabase and WhatsApp are untested.** Local tests used PostgreSQL, simulated Auth and HTTP endpoints, and a simulated WhatsApp preview. Localhost links only work on the same machine. Clearing browser data loses access to an anonymous account.
-- Simulator controls and navigation are development-only. Static builds have no routing proxy. Route estimates exclude live traffic. Search and directions send locations to the route provider.
+- The static demo starts in simulation mode at Trafalgar Square. Navigation and online Favours are development-only. Route estimates exclude live traffic. Search and directions send locations to the route provider.
 - Map tiles require network access. GPS works in the foreground. Explored hex IDs, active personal destinations and local progress remain on the device. Online Favours share typed text, not GPS traces. Stay on public paths and swap unsafe mystery hexes.
 - The production bundle triggers a Vite size warning. No deployment is included.
 

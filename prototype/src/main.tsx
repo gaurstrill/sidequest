@@ -30,7 +30,7 @@ setWorkerUrl(workerUrl)
 const server=import.meta.env.SQ_PUBLIC
 const repository={...deviceQuests,favours:server?connect(server.url,server.key):undefined}
 
-window.addEventListener('hashchange',()=>{if(questLink(location.hash)) location.reload()})
+if(server) window.addEventListener('hashchange',()=>{if(questLink(location.hash)) location.reload()})
 const unavailable = "Your device can't provide a location right now."
 
 function LastFix({ time }: { time: number }) {
@@ -47,8 +47,8 @@ function App() {
   const [initial] = useState(()=>deviceQuests.load(Date.now()))
   const {cells}=initial
   const [count, setCount] = useState(cells.size)
-  const [active, setActive] = useState(!questLink(location.hash))
-  const [simulate, setSimulate] = useState(false)
+  const [active, setActive] = useState(import.meta.env.DEV && !(server && questLink(location.hash)))
+  const [simulate, setSimulate] = useState(import.meta.env.PROD)
   const [status, setStatus] = useState(active?'Finding your location…':'Exploration paused.')
   const [saved, setSaved] = useState(initial.saved)
   const model = useJournal(cells, setSaved, initial.journal, repository)
@@ -76,7 +76,7 @@ function App() {
       map = new Map({
       container: container.current!,
       style: 'https://tiles.openfreemap.org/styles/liberty',
-      center: [-0.128, 51.508], zoom: 15, minZoom: 2, maxZoom: 20,
+      center: [-0.128, 51.508], zoom: 15, minZoom: 2, maxZoom: 20, // Trafalgar Square
       renderWorldCopies: false, maxPitch: 0,
       attributionControl: false,
       })
@@ -142,7 +142,7 @@ function App() {
       setRetry(true)
     }
     const move = (longitude: number, latitude: number, accuracy: number, time = Date.now()) => {
-      if (import.meta.env.DEV && simulate && alex.current) {
+      if (simulate && alex.current) {
         const {visit}=evaluate({},longitude,latitude,time,accuracy)
         model.dispatch({kind:'alex',point:[longitude,latitude],visit})
         setStatus(visit?'Alex · Checking favour hexes only.':'Alex needs Excellent or Good GPS.')
@@ -187,7 +187,7 @@ function App() {
       model.dispatch({kind:'reading', point:[longitude,latitude], visit:result.visit, newHexes:added.length, added})
     }
 
-    if (import.meta.env.DEV && simulate) {
+    if (simulate) {
       setStatus('Tap the map or hold arrow keys to start.')
       const targets={You:map.getCenter().toArray(),Alex:map.getCenter().toArray()}
       const actor=()=>alex.current?'Alex':'You'
@@ -241,6 +241,7 @@ function App() {
       }
     }
 
+    if (import.meta.env.PROD) return
     let watch: number | undefined
     const start = () => {
       if (watch !== undefined) navigator.geolocation.clearWatch(watch)
@@ -265,6 +266,9 @@ function App() {
   }, [active, cells, simulate])
 
   const stats = profile(count, model.journal.respect)
+  const startLabel = import.meta.env.PROD
+    ? (simulate ? 'Pause' : 'Simulate')
+    : active ? 'Pause' : simulate ? 'Exit sim' : 'Resume'
   return <main>
     <div id="map" ref={container} aria-label="Exploration map" />
     {import.meta.env.DEV && import.meta.env.SQ_ROUTES && <Navigation feed={feed} speed={speed} scene={scene} planning={planning} ready={hasFix && !mapStatus && !mapError}/>}
@@ -280,9 +284,10 @@ function App() {
     </button>
     <button className="locate" aria-label="Recentre" title="Recentre" disabled={!hasFix} onClick={() => player.current?.recentre()}><Icon name="locate"/></button>
     <div className="console">
-      {import.meta.env.DEV && <details className="sim-tools"><summary>Simulator</summary><div className="dev">
+      <details className="sim-tools"><summary>Simulator</summary><div className="dev">
         <label><input type="checkbox" checked={simulate} onChange={event => {
-          setActive(true)
+          setActive(import.meta.env.DEV)
+          if(!event.target.checked && import.meta.env.PROD) setStatus('Simulation paused.')
           alex.current=false
           setSimulate(event.target.checked)
         }} /> Simulate GPS</label>
@@ -305,11 +310,11 @@ function App() {
           </select></label>
           <button onClick={() => sample.current?.()}>Send reading</button>
         </>}
-      </div></details>}
+      </div></details>
       <div className="readout">
-      {!server && <p>Supabase off · {import.meta.env.DEV?'Local You/Alex Favours':'Online Favours unavailable'}</p>}
-      {(!import.meta.env.DEV || !import.meta.env.SQ_ROUTES) && <p>Navigation off · {import.meta.env.DEV?'No routing key':'Development only'}</p>}
-      <div className="mode">{simulate ? 'Simulated' : 'GPS'} · {quality}</div>
+      {import.meta.env.DEV && !server && <p>Supabase off · Local You/Alex Favours</p>}
+      {import.meta.env.DEV && !import.meta.env.SQ_ROUTES && <p>Navigation off · No routing key</p>}
+      <div className="mode">{simulate || import.meta.env.PROD ? 'Simulated' : 'GPS'} · {quality}</div>
       {mapError ? <p role="alert">{mapError}</p> : mapStatus && <p>{mapStatus}</p>}
       <p role="status">{status}</p>
       {retained !== undefined && <LastFix time={retained} />}
@@ -334,10 +339,16 @@ function App() {
           model.dispatch({kind:'reset'})
         }}/>
       <button className="start" onClick={() => {
+        if (import.meta.env.PROD) {
+          alex.current=false
+          setSimulate(!simulate)
+          if(simulate) setStatus('Simulation paused.')
+          return
+        }
         if (simulate) { setSimulate(false); return }
         if (active) setStatus('Exploration paused.')
         setActive(!active)
-      }}><Icon name={active || simulate ? 'pause' : 'play'}/>{active ? 'Pause' : simulate ? 'Exit sim' : 'Resume'}</button>
+      }}><Icon name={active || simulate ? 'pause' : 'play'}/>{startLabel}</button>
         <Missions model={model} scene={scene} ready={!mapStatus && !mapError}/>
       </div>
     </div>

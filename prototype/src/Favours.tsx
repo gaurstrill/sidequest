@@ -32,7 +32,6 @@ export function FavourForm({actor,dispatch,sent,picker,shared}:Props & {shared?:
     } catch(e) { setError((e as Error).message) }
   }}>
     {shared?<p>Share a private invite with one helper.</p>:<p>For {otherPlayer(actor)} · On this device only</p>}
-    {!shared && !import.meta.env.DEV && <small>Replies are available only in the development simulator. No message will be sent.</small>}
     <div className="quick-picks">{config.quickPicks.map(pick=>
       <button type="button" key={pick} aria-pressed={pick==='Custom'?!config.quickPicks.some(p=>p!=='Custom' && p===request):request===pick}
         onClick={e=>{
