@@ -14,7 +14,7 @@ export function runner(hexes:number,journal:Journal,remote?:{points?:number,miss
   const bonds=journal.missions.filter(m=>m.type==='favour'&&m.phase==='confirmed').length+
     (remote?.missions.filter(m=>m.phase==='confirmed').length??0)
   return {...profile(hexes,journal.respect,connections),stats:{
-    Scout:hexes,Discipline:discipline(journal),Bond:bonds,Power:0,
+    Scout:hexes,Discipline:discipline(journal),Bond:bonds,Power:journal.rifts?.power??0,
   }}
 }
 
@@ -38,9 +38,10 @@ export function profile(hexes: number, respect: number, connections=0) {
   return { xp, respect, hexes, connections, total, level, rank, step, within: total-levelStart(level), collection }
 }
 
-export function unlocks(before: ReturnType<typeof profile>, after: ReturnType<typeof profile>, daily=0) {
+export function unlocks(before: ReturnType<typeof profile>, after: ReturnType<typeof profile>, daily=0, rift=0) {
   const messages: string[] = []
-  const quest=after.respect-before.respect-daily
+  const quest=after.respect-before.respect-daily-rift
+  if (rift>0) messages.push(`Rift closed · +${rift} Respect Points`)
   if (quest>0) messages.push(`Quest passed! +${quest} Respect Points`)
   if (daily>0) messages.push(`Dispatch · +${daily} Respect Points`)
   if (after.xp > before.xp) messages.push(`+${after.xp - before.xp} Exploration XP`)
@@ -55,7 +56,7 @@ export function unlocks(before: ReturnType<typeof profile>, after: ReturnType<ty
 export function encode(ids: Iterable<string>, journal: Journal = { missions: [], respect: 0 }) {
   const hexes = [...new Set(ids)].sort()
   const { level, collection } = runner(hexes.length,journal)
-  return JSON.stringify({ dispatch:journal.dispatch, discipline:journal.discipline, daily:journal.daily, hexes, level, badges: collection.filter(b => b.earned).map(b => b.id),
+  return JSON.stringify({ rifts:journal.rifts, dispatch:journal.dispatch, discipline:journal.discipline, daily:journal.daily, hexes, level, badges: collection.filter(b => b.earned).map(b => b.id),
     missions: journal.missions.map(cleanQuest), respect: journal.respect })
 }
 
@@ -67,6 +68,7 @@ export function decode(raw: string | null): Set<string> {
 export function readJournal(raw: string | null): Journal {
   const data = raw && JSON.parse(raw)
   return {
+    ...(data?.rifts?{rifts:data.rifts}:{}),
     ...(data?.dispatch?{dispatch:data.dispatch}:{}),
     ...(Number.isSafeInteger(data?.discipline)?{discipline:data.discipline}:{}),
     ...(data?.daily?{daily:data.daily}:{}),

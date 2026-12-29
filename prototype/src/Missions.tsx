@@ -1,3 +1,4 @@
+import {riftReward,type Scan} from '../../core/rifts'
 import { advance, dispatchPaid, type OrderAction } from '../../core/dispatch'
 import { questLink } from './invites'
 import { SharedPanel, useSharedFavours } from './SharedFavours'
@@ -29,7 +30,7 @@ export function useJournal(cells:Set<string>,setSaved:(ok:boolean)=>void,initial
   const [award, setAward] = useState<string[]>()
   const [position, setPosition] = useState<Position>({ visit:false })
   const picking = useRef(false)
-  function dispatch(action: Action | OrderAction | {kind:'reset'}) {
+  function dispatch(action: Action | Scan | OrderAction | {kind:'reset'}) {
     const before = latest.current
     const after = action.kind === 'reset' ? advance({missions:[],respect:0},{kind:'tick'},Date.now()) : advance(before, action, Date.now())
     if (after === before && !(action.kind === 'reading' && action.newHexes)) return
@@ -38,7 +39,7 @@ export function useJournal(cells:Set<string>,setSaved:(ok:boolean)=>void,initial
     const added = action.kind === 'reading' ? action.newHexes : 0
     const sameDay=before.dispatch?.date===after.dispatch?.date
     const daily=dispatchPaid(after.dispatch)-(sameDay?dispatchPaid(before.dispatch):0)
-    const messages = unlocks(runner(cells.size - added, before), runner(cells.size, after),daily)
+    const messages = unlocks(runner(cells.size - added, before), runner(cells.size, after),daily,riftReward(before.rifts,after.rifts))
     for (const m of after.missions) {
       if (m.type==='favour' && m.reached && before.missions.some(old=>old.id===m.id && old.type==='favour' && !old.reached))
         messages.push('For '+m.sender+' · '+m.helper+' reached the hex for '+m.title)

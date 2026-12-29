@@ -1,16 +1,19 @@
+import { daylight } from '../../core/rifts'
 import { useEffect, useRef } from 'react'
 import { Crest } from './Field'
 import { rememberIntro, type Mode } from './locationMode'
 import './intro.css'
 
 type Props={
+  awakened:boolean
+  rank:string
   first:boolean
   saved:boolean
   online:boolean
   choose:(mode:Mode)=>void
 }
 
-export function Intro({first,saved,online,choose}:Props) {
+export function Intro({awakened,rank,first,saved,online,choose}:Props) {
   const dialog=useRef<HTMLDialogElement>(null)
   const info=useRef<HTMLButtonElement>(null)
   function open(){
@@ -33,14 +36,16 @@ export function Intro({first,saved,online,choose}:Props) {
       <header><Crest/><b>SIDEQUEST</b>
         <button aria-label="Close help" onClick={()=>dialog.current?.close()}>×</button>
       </header>
-      <h2 id="intro-title">Your city is now a game</h2>
-      <ol>
-        <li><b>Move</b> · Walk to clear the fog and earn XP.</li>
-        <li><b>Quest</b> · Explore new areas, reach places or do favours.</li>
-        <li><b>Level up</b> · Earn points, badges and IOUs.</li>
-      </ol>
+      <h2 id="intro-title">You are Rank {rank}.</h2>
+      {awakened?<p>Open Rifts from Home. Enter a marked hex and meet its exploration goal before midnight.</p>:<ol>
+        <li>Choose GPS or Training.</li>
+        <li>Your first accurate reading closes a starter rift right where you are.</li>
+        <li>Level 2 unlocks on a fresh save. Check Home for nearby rifts.</li>
+      </ol>}
+      {!daylight(Date.now())&&<p>Rifts open at 6 am. You can still explore.</p>}
+      <p>Don't enter private or unsafe areas.</p>
       <button className="primary" onClick={()=>select('gps')}>Use my location</button>
-      <button onClick={()=>select('simulated')}>Try Training</button>
+      <button onClick={()=>select('simulated')}>Start Training</button>
       <p>{saved?(online?'Your map progress stays in this browser.':'Your progress stays in this browser.'):'Progress can’t be saved in this browser.'} Map tiles load from OpenFreeMap.</p>
       {online && <p>Online Favours, Connection Points and IOUs sync with Supabase.</p>}
       <details>

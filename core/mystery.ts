@@ -2,8 +2,8 @@ import { cell, centre, distance, type Point } from './cells.ts'
 import { questConfig } from './missions.config.ts'
 
 export type Road = { tags:Record<string,unknown>, points:Point[] }
-const {minMetres,maxMetres,sampleMetres}=questConfig.mystery
-const inRange=(d:number)=>d>=minMetres && d<=maxMetres
+const {sampleMetres}=questConfig.mystery
+
 
 // OpenMapTiles encodes restricted access as false or "no". Only use
 // pedestrian ways or minor roads with affirmative public foot access.
@@ -16,7 +16,10 @@ export function walkable(tags:Road['tags']) {
     (tags.class==='minor' && permitted(tags.foot))
 }
 
-export function mysteryHex(origin:Point,roads:Road[],excluded:ReadonlySet<string>,random:number) {
+export function mysteryHex(origin:Point,roads:Road[],excluded:ReadonlySet<string>,random:number,
+  range:{minMetres:number,maxMetres:number}=questConfig.mystery) {
+  const {minMetres,maxMetres}=range
+  const inRange=(d:number)=>d>=minMetres && d<=maxMetres
   const eligible=new Set<string>()
   for (const {tags,points} of roads) {
     if (!walkable(tags)) continue

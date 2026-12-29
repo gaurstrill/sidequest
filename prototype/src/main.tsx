@@ -1,3 +1,4 @@
+import {daylight} from '../../core/rifts'
 import { RunnerHome, Promotion } from './RunnerHome'
 import { Intro } from './Intro'
 import { canRestoreGps, introSeen, rememberMode, watchGps, type Mode, unavailable } from './locationMode'
@@ -222,7 +223,7 @@ function App() {
         added.forEach(hex => cells.add(hex))
         view.fog?.reveal(added)
       }
-      model.dispatch({kind:'reading', point:[longitude,latitude], visit:result.visit, newHexes:added.length, added})
+      model.dispatch({kind:'reading', point:[longitude,latitude], visit:result.visit, unlocked:id, newHexes:added.length, added})
     }
 
     if (simulate) {
@@ -235,6 +236,7 @@ function App() {
       }
       feed.current.simulate = point=>send(...point)
       sample.current = () => send(...targets[actor()])
+      if(!model.journal.rifts && daylight(Date.now()))sample.current()
       map.keyboard.disable()
       let timer: number | undefined
       function stop() {
@@ -303,7 +305,7 @@ function App() {
     else chooseMode('simulated')
   }
   return <main>
-    <RunnerHome model={model} stats={stats} training={training} previous={previous}
+    <RunnerHome scene={scene} ready={!mapStatus} status={status} model={model} stats={stats} training={training} previous={previous}
       open={home} map={()=>setHome(false)} switchTrack={switchTrack}/>
     <div id="map" ref={container} aria-label="Exploration map" />
     {import.meta.env.DEV && import.meta.env.SQ_ROUTES && <Navigation feed={feed} speed={speed} scene={scene} planning={planning} ready={hasFix && !mapStatus && !mapError}/>}
@@ -356,7 +358,7 @@ function App() {
         {mode==='gps' && retry && <button onClick={()=>restart.current?.()}>Try again</button>}
         {mode!=='gps' && <button onClick={()=>chooseMode('gps')}>Use my location</button>}
         {mode==='gps' && <button onClick={()=>chooseMode('simulated')}>{retry?'Try Training':'Training'}</button>}
-        <Intro first={first} saved={saved} online={!!server} choose={chooseMode}/>
+        <Intro awakened={!!model.journal.rifts} rank={stats.rank} first={first} saved={saved} online={!!server} choose={chooseMode}/>
       </div>
       <div className="dock">
       <Profile p={stats} training={training} award={model.award} reset={async() => {

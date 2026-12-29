@@ -1,13 +1,14 @@
+import {Rifts,type RiftView} from './Rifts'
 import {useEffect,useRef,useState} from 'react'
 import { allPaid, orders, today, type Kind } from '../../core/dispatch'
-import { dispatchConfig as rules } from '../../core/rewards.config'
+import { riftRules, dispatchConfig as rules } from '../../core/rewards.config'
 import type { runner } from '../../core/progress'
 import { Crest } from './Field'
 import type {useJournal} from './Missions'
 import './runner.css'
 
 type Runner=ReturnType<typeof runner>
-type Props={
+type Props=RiftView & {
   model:ReturnType<typeof useJournal>, stats:Runner, training:boolean, previous?:{from:number,to:number},
   open:boolean, map:()=>void, switchTrack:()=>void
 }
@@ -22,7 +23,7 @@ function Insignia({rank}:{rank:string}) {
   </div>
 }
 
-export function RunnerHome({model,stats:p,training,previous,open,map,switchTrack}:Props) {
+export function RunnerHome({scene,ready,status,model,stats:p,training,previous,open,map,switchTrack}:Props) {
   const panel=useRef<HTMLDialogElement>(null)
   const [selected,select]=useState<Kind>()
   const day=model.journal.dispatch??today(Date.now())
@@ -56,6 +57,7 @@ export function RunnerHome({model,stats:p,training,previous,open,map,switchTrack
     {!training&&previous&&<p role="status">New level scale · Level {previous.from} → {previous.to}. Your points are intact.</p>}
     <div className="runner-stats">{Object.entries(p.stats).map(([name,value])=>
       <div key={name}><b>{value}</b>{name}</div>)}</div>
+    <Rifts key={String(training)} scene={scene} ready={ready} status={status} model={model} map={map} open={open}>
     <div className="dispatch-title"><h2>Dispatch</h2><span>Today · {Object.keys(day.paid).length}/3</span></div>
     <div className="orders">
       {list.map(({kind,title,goal})=>{
@@ -89,6 +91,7 @@ export function RunnerHome({model,stats:p,training,previous,open,map,switchTrack
       const index=pending.findIndex(o=>o.kind===selected)
       select(index===0&&pending.length===1?undefined:pending[(index+1)%pending.length].kind)
     }}>Next move <span aria-hidden="true">→</span></button>
+    </Rifts>
     <nav aria-label="Runner tools">
       <button onClick={quests}>Quests</button>
       <button onClick={()=>document.querySelector<HTMLDialogElement>('dialog.profile')?.showModal()}>Profile</button>
@@ -100,12 +103,14 @@ export function RunnerHome({model,stats:p,training,previous,open,map,switchTrack
 export function Promotion({stats,training}:{stats:Runner,training:boolean}) {
   const previous=useRef(stats)
   const panel=useRef<HTMLDialogElement>(null)
+  const [starter,setStarter]=useState(false)
   const [moment,setMoment]=useState<'rank'|'level'>()
   useEffect(()=>{
     const before=previous.current
     previous.current=stats
     if(stats.level<=before.level)return
     const rank=before.rank!==stats.rank
+    setStarter(!before.stats.Power && stats.stats.Power===1)
     setMoment(rank?'rank':'level')
     const dialog=panel.current!
     dialog.showModal()
@@ -116,6 +121,7 @@ export function Promotion({stats,training}:{stats:Runner,training:boolean}) {
     <small>{training?'Training · ':''}{moment==='rank'?'Rank up':'Level up'}</small>
     <Insignia rank={stats.rank}/>
     <h2>Level {stats.level}</h2>
+    {starter&&<p>Starter rift closed · +{riftRules.starter} RP</p>}
     <button onClick={()=>panel.current?.close()}>Skip</button>
   </dialog>
 }

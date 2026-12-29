@@ -63,3 +63,21 @@
 .location-actions .home-link { width:auto; }
 main dialog.profile .balances { grid-template-columns:repeat(3,1fr); }
 main dialog.profile .balances div { padding:8px; font-size:12px; }
+.rift-pin {
+  width:30px; height:30px; display:grid; place-items:center; border-radius:50%;
+  background:var(--ink); color:var(--ice); border:2px solid var(--grass);
+  font:900 16px system-ui; pointer-events:none; box-shadow:0 0 16px var(--grass);
+}
+.rift-pin::before {
+  content:""; position:absolute; inset:-6px; border:2px solid var(--ice); transform:rotate(45deg);
+}
+@media(prefers-reduced-motion:no-preference) {
+  .rift-pin::before { animation:rift-pulse 1.8s ease-out infinite; }
+  @keyframes rift-pulse { to { transform:rotate(105deg) scale(1.7); opacity:0; } }
+}
+.runner-home .rift-toggle { display:flex; justify-content:space-between; color:var(--ice); align-items:center; }
+.rifts { margin:12px 0; }
+.rift-row { display:grid; grid-template-columns:1fr 86px; gap:6px; margin-top:5px; }
+.rift-row button:first-child { text-align:left; }
+.rifts p,.runner-home .rift-note { margin:8px 0; }
+.rifts button:disabled { opacity:.65; }

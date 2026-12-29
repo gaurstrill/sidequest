@@ -6,9 +6,17 @@ Familiar journeys can become so routine that we stop noticing nearby streets. Si
 
 Home shows your rank and three daily Dispatch orders. **Next move** opens an unfinished order. New hexes and GPS-verified Arrive completions pay 10 Respect per order. A self-reported routine or indoor task pays 5. Complete all three for another 15. Swap one unfinished order per local day. Midnight refreshes orders without a penalty.
 
-XP, Respect and your Connection Points contribute to your level. Level 1 costs 25 points to finish. Each subsequent level costs 5 more. Ranks E, D, C, B, A and S begin at levels 1, 10, 20, 35, 50 and 75. Existing saves keep their balances and may show a different level. Scout counts explored hexes, Discipline counts Arrive completions and Bond counts confirmed Favours. Older saves can only contribute the Arrive counts they still contain. Power stays at zero until rifts are available.
+XP, Respect and your Connection Points contribute to your level. Level 1 costs 25 points to finish. Each subsequent level costs 5 more. Ranks E, D, C, B, A and S begin at levels 1, 10, 20, 35, 50 and 75. Existing saves keep their balances and may show a different level. Scout counts explored hexes, Discipline counts Arrive completions and Bond counts confirmed Favours. Older saves can only contribute the Arrive counts they still contain. Power counts closed rifts, including the starter.
 
 Existing progress stays in real play. **Training** has its own local map progress, orders, quests and rewards. **Delete my data** clears both.
+
+## Awakening and rifts
+
+Choose GPS or **Start Training**. From 6 am until 9 pm local time, your first reading that meets the hex unlock rules closes a one-time starter rift worth 25 Respect. Training supplies the first reading. Each save gets its own starter. In an existing save this also works on an already explored hex, without repeat XP.
+
+Home checks nearby map tiles for public walkable roads. Tap a rift to see it on the map. E covers 300–500 m for 20 Respect, D covers 500–1,000 m for 35, and C covers 1–2 km for 60. Enter the target and explore three new hexes since opening, including the target. The goal drops if the target and its immediate neighbours contain fewer than three unexplored hexes. One successful swap per tier resets that target’s progress.
+
+Road tags and coverage vary. If no eligible road is found, try **Check nearby roads** again elsewhere. Don't enter private or unsafe areas. From 9 pm to 6 am rifts are hidden and no new ones open. Existing rifts can still receive credit until local midnight, when they expire. Only active target hex IDs and aggregate game state are saved for rifts.
 
 ## Run the demo without keys
 
@@ -24,7 +32,7 @@ Open the localhost URL Vite prints, normally [http://localhost:5173](http://loca
 
 ## Try it in a few minutes
 
-1. Choose **Try Training** on the intro screen. Open **Map**, then **Training**, leave **You** selected and choose 10 m accuracy. Tap the map or click **Send reading**. Hold an arrow key to move. Choose walking or driving speed.
+1. Choose **Start Training** on the intro screen. Open **Map**, then **Training**, leave **You** selected and choose 10 m accuracy. Tap the map or click **Send reading**. Hold an arrow key to move. Choose walking or driving speed.
 2. In **Quests → New quest → Explore**, select three hexes. Visit three new areas. Each new hex clears permanently and earns 1 XP. At 135 m accuracy the marker is approximate and earns nothing. Switch back to 10 m to continue.
 3. In **Quests → New quest → Favour**, select a request, pick a nearby point on the map and send. In **Playing as**, switch to **Alex** and accept. To test the arrival notice, close Quests, choose Alex in the Training controls and tap inside the highlighted hex. Return to Quests and select Alex again.
 4. As Alex, mark delivered. Switch to You and confirm. Switch back to Alex and open **IOUs**. Check the 10 Connection Points and mark the IOU redeemed. Both players are simulated on this device.
@@ -45,7 +53,7 @@ The build runs strict TypeScript checks and writes static files to `prototype/di
 
 ## Preview the Pages build
 
-After building, run `npm run preview --prefix prototype` and open [the demo](http://localhost:4173/sidequest/). Choose **Use my location** to request GPS or **Try Training** to play without permission. If location is blocked, allow Location in your browser’s site settings and select **Try again**, or choose **Try Training**. The You/Alex switch is in Quests. Reopen the intro with **How to play** and close it with Escape.
+After building, run `npm run preview --prefix prototype` and open [the demo](http://localhost:4173/sidequest/). Choose **Use my location** to request GPS or **Start Training** to play without permission. If location is blocked, allow Location in your browser’s site settings and select **Try again**, or choose **Try Training**. The You/Alex switch is in Quests. Reopen the intro with **How to play** and close it with Escape.
 
 The demo ignores integration keys. It resumes GPS only if you last chose GPS and the browser confirms an existing grant. Otherwise real play starts paused. The browser stores the intro flag and mode preference separately from game progress. OpenFreeMap receives tile requests for the area on screen.
 

@@ -1,3 +1,4 @@
+import {advanceRifts,type Scan} from './rifts.ts'
 import { dateKey } from './arrive.ts'
 import { update, type Action, type Journal } from './missions.ts'
 import { dispatchConfig as rules } from './rewards.config.ts'
@@ -33,7 +34,13 @@ export function discipline(j:Journal) {
 
 // Run the existing quest engine first. Only a new Arrive completion or a new
 // eligible hex can verify an order. A payment record also serves as its receipt.
-export function advance(j:Journal,a:Action|OrderAction,now:number):Journal {
+export function advance(j:Journal,a:Action|OrderAction|Scan,now:number):Journal {
+  if(a.kind==='scan')return advanceRifts(j,a,now)
+  const base=advanceOrders(j,a,now)
+  return 'order' in a?base:advanceRifts(base,a,now)
+}
+
+function advanceOrders(j:Journal,a:Action|OrderAction,now:number):Journal {
   const fresh=today(now)
   const day=j.dispatch?.date===fresh.date?j.dispatch:fresh
   let next=day

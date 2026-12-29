@@ -19,3 +19,12 @@ export const dispatchConfig = {
   indoor:['Put one item back in its place','Write down a plan for tomorrow','Clear a small space on your desk','Sort three loose items'],
   levelMs:2300, rankMs:4800,
 } as const
+
+export const riftRules = {
+  startHour:6, endHour:21, starter:25, goal:3, nearbyRings:1,
+  bands:{
+    E:{minMetres:300,maxMetres:500,reward:20},
+    D:{minMetres:500,maxMetres:1000,reward:35},
+    C:{minMetres:1000,maxMetres:2000,reward:60},
+  },
+} as const
