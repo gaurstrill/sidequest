@@ -1,3 +1,4 @@
+import { advance, dispatchPaid, type OrderAction } from '../../core/dispatch'
 import { questLink } from './invites'
 import { SharedPanel, useSharedFavours } from './SharedFavours'
 import { ArriveCard, ArriveForm } from './Arrive'
@@ -6,10 +7,10 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Marker, type Map as LibreMap } from 'maplibre-gl'
 import { centre, distance, type Point } from '../../core/cells'
-import { update, type Action, type Draft, type Journal } from '../../core/missions'
+import { type Action, type Draft, type Journal } from '../../core/missions'
 import { rewards } from '../../core/rewards.config'
 import { favourConfig, questConfig, templates, visitRadius } from '../../core/missions.config'
-import { profile, unlocks } from '../../core/progress'
+import { runner, unlocks } from '../../core/progress'
 import type { QuestRepository } from './questStorage'
 import { wallet, type Player } from '../../core/favours'
 import { FavourForm, FavourCard } from './Favours'
@@ -23,19 +24,21 @@ const names = { visit: 'Visit a place', explore: 'Explore new hexes', manual: 'M
 const safety='Stay on public roads. Never enter private or restricted areas. Swap any unsafe or unreachable hex.'
 
 export function useJournal(cells:Set<string>,setSaved:(ok:boolean)=>void,initial:Journal,repository:QuestRepository) {
-  const [journal,setJournal]=useState(initial)
+  const [journal,setJournal]=useState(()=>advance(initial,{kind:'tick'},Date.now()))
   const latest = useRef(journal)
   const [award, setAward] = useState<string[]>()
   const [position, setPosition] = useState<Position>({ visit:false })
   const picking = useRef(false)
-  function dispatch(action: Action | {kind:'reset'}) {
+  function dispatch(action: Action | OrderAction | {kind:'reset'}) {
     const before = latest.current
-    const after = action.kind === 'reset' ? { missions: [], respect: 0 } : update(before, action, Date.now())
+    const after = action.kind === 'reset' ? advance({missions:[],respect:0},{kind:'tick'},Date.now()) : advance(before, action, Date.now())
     if (after === before && !(action.kind === 'reading' && action.newHexes)) return
     latest.current = after
     setJournal(after)
     const added = action.kind === 'reading' ? action.newHexes : 0
-    const messages = unlocks(profile(cells.size - added, before.respect), profile(cells.size, after.respect))
+    const sameDay=before.dispatch?.date===after.dispatch?.date
+    const daily=dispatchPaid(after.dispatch)-(sameDay?dispatchPaid(before.dispatch):0)
+    const messages = unlocks(runner(cells.size - added, before), runner(cells.size, after),daily)
     for (const m of after.missions) {
       if (m.type==='favour' && m.reached && before.missions.some(old=>old.id===m.id && old.type==='favour' && !old.reached))
         messages.push('For '+m.sender+' · '+m.helper+' reached the hex for '+m.title)
@@ -58,6 +61,9 @@ export function useJournal(cells:Set<string>,setSaved:(ok:boolean)=>void,initial
     return after
   }
   useEffect(() => {
+    if(initial!==latest.current) {
+      try { repository.save(cells,latest.current) } catch { setSaved(false) }
+    }
     dispatch({kind:'tick'})
     const timer = window.setInterval(() => dispatch({kind:'tick'}),1000)
     return () => clearInterval(timer)
@@ -99,7 +105,7 @@ export function Celebration({award}: {award?: string[]}) {
   </div>
 }
 
-export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnType<typeof useJournal>, scene: Scene}) {
+export function Missions({ model, scene, ready, onPick }: {onPick:()=>void,ready:boolean, model: ReturnType<typeof useJournal>, scene: Scene}) {
   const { journal, dispatch, position, picking, award } = model
   const [place,choose]=useState<Place>()
   const [choosing,setChoosing]=useState(false)
@@ -173,6 +179,7 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
   useEffect(() => () => { for (const pin of pins.current.values()) pin.remove() }, [])
   useEffect(() => {
     const sheet = dialog.current!
+    if(choosing||page==='pick') onPick()
     if (page==='map') setActor('You')
     setBusy(false)
     setError('')
@@ -237,7 +244,7 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
       const quest=after?.missions.find(m=>m.id===id)
       if(quest?.status==='active' && quest.type==='explore' && quest.mystery) {
         setPage('map')
-        showHex(map,quest.mystery)
+        onPick();showHex(map,quest.mystery)
       }
     } catch(e) {
       if(!controller.signal.aborted) setError((e as Error).message)
@@ -302,7 +309,7 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
         {shared && <SharedPanel shared={shared}/>}
         {model.server && import.meta.env.DEV && <button className="quiet" onClick={()=>{
           setActor('You');setLocal(!local);setTab('Active')
-        }}>{local?'Use online Favours':'Use local simulator'}</button>}
+        }}>{local?'Use online Favours':'Use local players'}</button>}
         {simulator && <div className="players">Playing as:
           {favourConfig.players.map(player=><button key={player} aria-pressed={player===actor}
             onClick={()=>{setActor(player);setTab('Active');setError('')}}>{player}</button>)}</div>}
@@ -316,14 +323,14 @@ export function Missions({ model, scene, ready }: {ready:boolean, model: ReturnT
         {tab==='Active' && visits && !position.visit && <p>{hint}</p>}
         {list.map(m=>m.type==='arrive'?<ArriveCard key={m.id} m={m} now={now} dispatch={dispatch}
           weak={!position.visit && !!position.reason}/>:m.type==='favour' ? <FavourCard key={actor+m.id} f={m} actor={actor} shared={shared}
-          show={hex=>{if(scene.current)showHex(scene.current.map,hex);setPage('map')}}
+          show={hex=>{onPick();if(scene.current)showHex(scene.current.map,hex);setPage('map')}}
           dispatch={shared?.dispatch??dispatch} now={now} iou={tab==='IOUs'}/> : <article key={m.id}>
           <small>{names[m.type]} · {m.status === 'active' ? remaining(m.deadline,now) : m.status} {m.status !== 'expired' && '· +'+m.reward+' RP'}</small>
           <h3>{m.title}</h3>
           {m.status==='active' && m.mystery ? <>
             <div>{range(centre(m.mystery),position)} · Explore the highlighted hex</div>
             <small>{safety}</small>
-            <nav><button onClick={()=>{if(scene.current)showHex(scene.current.map,m.mystery!);setPage('map')}}>Show on map</button>
+            <nav><button onClick={()=>{onPick();if(scene.current)showHex(scene.current.map,m.mystery!);setPage('map')}}>Show on map</button>
             <button disabled={busy} className="quiet" onClick={()=>mystery(m.id)}>Swap</button></nav>
           </> : m.type==='explore' && <div>{m.progress} of {m.goal} hexes<progress max={m.goal} value={m.progress}/></div>}
           {m.status==='active' && m.type==='visit' && <div>{range(m.target,position)} · {m.mustLeave ? 'Leave the area and return' : 'Reach within '+visitRadius+' m'}</div>}

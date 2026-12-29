@@ -1,3 +1,4 @@
+import type { Dispatch } from './dispatch.ts'
 import { checkIn, schedule, type Arrive, type ArrivalAction, type Daily } from './arrive.ts'
 import { changeFavour, sendFavour, type Favour, type FavourAction } from './favours.ts'
 import { cell, distance, type Point } from './cells.ts'
@@ -19,7 +20,7 @@ type State = {
 type Active = Draft & State & {status:'active', mystery?:string}
 type Ended = Details & State & {status:'completed'|'expired', type:Draft['type'], goal?:number}
 export type Quest = Active | Ended | Favour | Arrive
-export type Journal = { daily?:Daily, missions: Quest[], respect: number }
+export type Journal = { dispatch?:Dispatch, discipline?:number, daily?:Daily, missions: Quest[], respect: number }
 export type Action = FavourAction | ArrivalAction
   | {kind:"alex",point:Point,visit:boolean}
   | { kind: 'create', draft: Draft, position?: Point }
@@ -114,5 +115,5 @@ export function update(journal: Journal, action: Action, now: number): Journal {
   }
   if (action.kind === 'delete') return { ...journal,respect, missions: missions.filter(m => m.type==='favour' || m.id !== action.id) }
   return missions.length === journal.missions.length && missions.every((m,i) => m === journal.missions[i])
-    ? journal : { missions, respect, ...(daily?{daily}:{}) }
+    ? journal : { ...journal, missions, respect, ...(daily?{daily}:{}) }
 }

@@ -40,12 +40,12 @@ export function Intro({first,saved,online,choose}:Props) {
         <li><b>Level up</b> · Earn points, badges and IOUs.</li>
       </ol>
       <button className="primary" onClick={()=>select('gps')}>Use my location</button>
-      <button onClick={()=>select('simulated')}>Try the simulator</button>
+      <button onClick={()=>select('simulated')}>Try Training</button>
       <p>{saved?(online?'Your map progress stays in this browser.':'Your progress stays in this browser.'):'Progress can’t be saved in this browser.'} Map tiles load from OpenFreeMap.</p>
       {online && <p>Online Favours, Connection Points and IOUs sync with Supabase.</p>}
       <details>
         <summary>How to play</summary>
-        <p>In the simulator, tap the map or hold an arrow key to move. Open Simulator to adjust speed and accuracy.</p>
+        <p>In Training, tap the map or hold an arrow key to move. Open Training to adjust speed and accuracy. Training has its own progress.</p>
         <p>Choose Quests → New quest. For a local Favour, switch between You and Alex to play both sides. Alex is a pretend second player.</p>
         <p>Keep the app open to explore and record arrivals.</p>
       </details>

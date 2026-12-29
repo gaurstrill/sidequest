@@ -1,3 +1,4 @@
+import { discipline } from '../../core/dispatch.ts'
 import type { Favour,FavourAction } from '../../core/favours.ts'
 import { encode, decode, legacyKey, migrateProgress, progressKey, readJournal } from '../../core/progress.ts'
 import type { Journal } from '../../core/missions.ts'
@@ -14,13 +15,21 @@ export function saveProgress(store:Store,raw:string) {
 export function loadProgress(getStore:()=>Store,now:number) {
   let raw:string|null=null
   let saved=true
+  let previousLevel:number|undefined
+  let arrivals=0
   try {
     const store=getStore()
     const current=store.getItem(progressKey)
-    raw=migrateProgress(current ?? store.getItem(legacyKey),now)
+    const original=current ?? store.getItem(legacyKey)
+    const prior=original && JSON.parse(original)
+    if(prior&&!prior.dispatch) previousLevel=prior.level
+    arrivals=discipline(readJournal(original))
+    raw=migrateProgress(original,now)
     if (raw!==current || store.getItem(legacyKey)!==null) saveProgress(store,raw)
   } catch { saved=false }
-  return {cells:decode(raw),journal:readJournal(raw),saved}
+  const journal=readJournal(raw)
+  if(arrivals) journal.discipline=arrivals
+  return {cells:decode(raw),journal,saved,previousLevel}
 }
 
 // The UI deals in journal snapshots. Only this adapter knows the storage
@@ -47,4 +56,23 @@ export interface QuestRepository {
 export const deviceQuests:QuestRepository={
   load:now=>loadProgress(()=>localStorage,now),
   save:(cells,journal)=>saveProgress(localStorage,encode(cells,journal)),
+}
+
+export const trainingKey='sidequest.training.v1'
+export function trainingRepository(getStore:()=>Store):QuestRepository {
+  return {
+    load(now){
+      let raw:string|null=null
+      let saved=true
+      try { raw=migrateProgress(getStore().getItem(trainingKey),now) }
+      catch {saved=false}
+      return {cells:decode(raw),journal:readJournal(raw),saved,previousLevel:undefined}
+    },
+    save(cells,journal){getStore().setItem(trainingKey,encode(cells,journal))},
+  }
+}
+
+export function clearProgress(store:Store) {
+  for(const key of [progressKey,trainingKey,legacyKey,'sidequest.cells.z18.v1','sidequest.locationMode','sidequest.introSeen','sidequest.theme'])
+    store.removeItem(key)
 }

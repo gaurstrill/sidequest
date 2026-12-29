@@ -12,7 +12,7 @@ test('XP and Respect advance a shared level without merging balances', () => {
   assert.equal(p.within,0)
   assert.equal(p.xp,progression.xpPerHex)
   assert.equal(p.respect,step-p.xp)
-  assert.equal(profile(0,step*3+2).within,2)
+  assert.equal(profile(0,step*3+3*progression.stepIncrease+2).within,2)
 })
 test('each of five badges unlocks at its threshold and never repeats', () => {
   assert.equal(badges.length,5)

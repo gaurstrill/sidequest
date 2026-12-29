@@ -1,6 +1,6 @@
 import { theme, themes, selectTheme, subscribe, type Theme } from './routeTheme'
 import { useRef, useSyncExternalStore } from 'react'
-import { profile } from '../../core/progress'
+import type { runner } from '../../core/progress'
 import { progression, rewards } from '../../core/rewards.config'
 import { Icon } from './Field'
 import { Celebration } from './Missions'
@@ -14,11 +14,11 @@ const symbols = {
   reliable: 'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z',
 }
 
-type Props = { count: number, respect: number, award?: string[], reset: () => void }
-export function Profile({ count, respect, award, reset }: Props) {
+type Props = { p:ReturnType<typeof runner>, training:boolean, award?: string[], reset: () => void }
+export function Profile({ p, training, award, reset }: Props) {
   const selected = useSyncExternalStore(subscribe,()=>theme)
   const panel = useRef<HTMLDialogElement>(null)
-  const p = profile(count,respect)
+  const {hexes:count,respect}=p
   const earned = p.collection.filter(b => b.earned).length
   return <>
     <button className="profile-link" onClick={() => panel.current?.showModal()}>
@@ -26,7 +26,7 @@ export function Profile({ count, respect, award, reset }: Props) {
     </button>
     <dialog className="profile" ref={panel} aria-label="Profile">
       <Celebration award={award}/>
-      <header><h2>Profile</h2><button onClick={() => panel.current?.close()}>Close</button></header>
+      <header><h2>{training?'Training':'Runner'} · Rank {p.rank}</h2><button onClick={() => panel.current?.close()}>Close</button></header>
       <fieldset className="theme-switch"><legend>Theme</legend>
         {(Object.keys(themes) as Theme[]).map(name=>{
           const p=themes[name]
@@ -44,9 +44,12 @@ export function Profile({ count, respect, award, reset }: Props) {
       </div>
       <div className="balances">
         <div>Exploration XP<b>{p.xp}</b></div>
-        <div>Respect Points<b>{respect}</b></div>
+        <div>Respect<b>{respect}</b></div>
+        <div>Connection<b>{p.connections}</b></div>
       </div>
-      <p>Each new hex earns {progression.xpPerHex} XP. Visit missions earn {rewards.visit} RP, Explore quests earn {rewards.explore} RP, and manual missions earn {rewards.manual} RP. Gain a level every {p.step} points from XP and RP combined.</p>
+      <p>Each new hex earns {progression.xpPerHex} XP. Visit missions earn {rewards.visit} RP, Explore quests earn {rewards.explore} RP, and manual missions earn {rewards.manual} RP. XP, Respect and Connection Points add up to {p.total}. This level costs {p.step} points. Each next level costs {progression.stepIncrease} more.</p>
+      <h3>Runner stats</h3>
+      <p>Scout · {p.stats.Scout} new hexes<br/>Discipline · {p.stats.Discipline} arrivals<br/>Bond · {p.stats.Bond} confirmed Favours<br/>Power · {p.stats.Power} rifts closed</p>
       <h3>Badges <small>{earned} of {p.collection.length} earned</small></h3>
       <ul>{p.collection.map(b => <li key={b.id} className={b.earned ? 'earned' : ''}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d={symbols[b.id]}/></svg>

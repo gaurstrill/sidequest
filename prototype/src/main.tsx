@@ -1,3 +1,4 @@
+import { RunnerHome, Promotion } from './RunnerHome'
 import { Intro } from './Intro'
 import { canRestoreGps, introSeen, rememberMode, watchGps, type Mode, unavailable } from './locationMode'
 import { questLink } from './invites'
@@ -9,14 +10,14 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import './style.css'
 import { evaluate, type Tracking } from '../../core/accuracy'
 import { confirmation } from '../../core/accuracy.config'
-import { deviceQuests } from './questStorage'
+import { clearProgress, deviceQuests, trainingRepository } from './questStorage'
 import { explore, type Fix } from '../../core/exploration'
 import { attachFog, type Location } from './fog'
 
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { applyInterface, attachTheme } from './routeTheme'
 import { Crest, Icon } from './Field'
-import { profile } from '../../core/progress'
+import { runner } from '../../core/progress'
 import { Profile } from './Profile'
 import { Missions, useJournal } from './Missions'
 import type { Feed } from './Guidance'
@@ -30,6 +31,7 @@ applyInterface()
 setWorkerUrl(workerUrl)
 
 const server=import.meta.env.SQ_PUBLIC
+const trainingStore=trainingRepository(()=>localStorage)
 const repository={...deviceQuests,favours:server?connect(server.url,server.key):undefined}
 
 if(server) window.addEventListener('hashchange',()=>{if(questLink(location.hash)) location.reload()})
@@ -47,15 +49,27 @@ function LastFix({ time }: { time: number }) {
 function App() {
   const container = useRef<HTMLDivElement>(null)
   const [initial] = useState(()=>deviceQuests.load(Date.now()))
-  const {cells}=initial
-  const [count, setCount] = useState(cells.size)
+  const [practice]=useState(()=>trainingStore.load(Date.now()))
+  const [training,setTraining]=useState(false)
+  const [home,setHome]=useState(!invitation)
+  const [previous,setPrevious]=useState(()=>{
+    const from=initial.previousLevel
+    const to=runner(initial.cells.size,initial.journal).level
+    return from && from!==to ? {from,to} : undefined
+  })
+  const cells=training?practice.cells:initial.cells
+  const count=cells.size
+  const visibleCells=useRef(cells)
+  visibleCells.current=cells
   const [first] = useState(()=>!invitation && !introSeen())
-  const [mode,setMode]=useState<Mode>(invitation?'paused':'simulated')
+  const [mode,setMode]=useState<Mode>('paused')
   const simulate=mode==='simulated'
   const chosen=useRef(false)
   const [status, setStatus] = useState('Exploration paused.')
-  const [saved, setSaved] = useState(initial.saved)
-  const model = useJournal(cells, setSaved, initial.journal, repository)
+  const [saved, setSaved] = useState(initial.saved&&practice.saved)
+  const real=useJournal(initial.cells,setSaved,initial.journal,repository)
+  const practiceModel=useJournal(practice.cells,setSaved,practice.journal,trainingStore)
+  const model=training?practiceModel:real
   const [hasFix, setHasFix] = useState(false)
   const [quality, setQuality] = useState('Accuracy pending')
   const [retained, setRetained] = useState<number>()
@@ -65,6 +79,7 @@ function App() {
   const alex=useRef(false)
   function chooseMode(next:Mode) {
     chosen.current=true
+    if(next!=='paused') setTraining(next==='simulated')
     if(mode===next && next==='gps') restart.current?.()
     if(mode!==next) alex.current=false
     rememberMode(next)
@@ -121,7 +136,7 @@ function App() {
     scene.current = view
     map.once('style.load', () => {
       attachTheme(map)
-      view.fog = attachFog(map, cells)
+      view.fog = attachFog(map, visibleCells.current)
       view.fog.locate(view.location)
     })
     return () => {
@@ -129,7 +144,9 @@ function App() {
       scene.current = null
       map.remove()
     }
-  }, [cells])
+  }, [])
+
+  useEffect(()=>scene.current?.fog?.useCells(cells),[cells])
 
   useEffect(() => {
     model.setPosition({visit:false})
@@ -204,7 +221,6 @@ function App() {
       if (added.length) {
         added.forEach(hex => cells.add(hex))
         view.fog?.reveal(added)
-        setCount(cells.size)
       }
       model.dispatch({kind:'reading', point:[longitude,latitude], visit:result.visit, newHexes:added.length, added})
     }
@@ -281,8 +297,14 @@ function App() {
     }
   }, [mode, cells])
 
-  const stats = profile(count, model.journal.respect)
+  const stats = runner(count,model.journal,training?undefined:real.remote)
+  const switchTrack=()=>{
+    if(training){setTraining(false);chooseMode('paused')}
+    else chooseMode('simulated')
+  }
   return <main>
+    <RunnerHome model={model} stats={stats} training={training} previous={previous}
+      open={home} map={()=>setHome(false)} switchTrack={switchTrack}/>
     <div id="map" ref={container} aria-label="Exploration map" />
     {import.meta.env.DEV && import.meta.env.SQ_ROUTES && <Navigation feed={feed} speed={speed} scene={scene} planning={planning} ready={hasFix && !mapStatus && !mapError}/>}
     <button className="hud" aria-label={`Open profile, level ${stats.level}`}
@@ -297,11 +319,11 @@ function App() {
     </button>
     <button className="locate" aria-label="Recentre" title="Recentre" disabled={!hasFix} onClick={() => player.current?.recentre()}><Icon name="locate"/></button>
     <div className="console">
-      <details className="sim-tools"><summary>Simulator</summary><div className="dev">
+      <details className="sim-tools"><summary>Training</summary><div className="dev">
         <label><input type="checkbox" checked={simulate}
-          onChange={event => chooseMode(event.target.checked?'simulated':'paused')} /> Simulate GPS</label>
+          onChange={event => chooseMode(event.target.checked?'simulated':'paused')} /> Training mode</label>
         {simulate && <>
-          <label>Simulate as <select defaultValue="You" onChange={e=>{
+          <label>Train as <select defaultValue="You" onChange={e=>{
             alex.current=e.target.value==='Alex'
             setStatus(alex.current?'Tap the map as Alex to check a favour.':'Tap the map to move.')
           }}><option>You</option><option>Alex</option></select></label>
@@ -323,40 +345,45 @@ function App() {
       <div className="readout">
       {import.meta.env.DEV && !server && <p>Supabase off · Local You/Alex Favours</p>}
       {import.meta.env.DEV && !import.meta.env.SQ_ROUTES && <p>Navigation off · No routing key</p>}
-      <div className="mode" aria-live="polite" aria-atomic="true">{mode==='paused'?'Paused':(simulate?'Simulated':'GPS')+' · '+quality}</div>
+      <div className="mode" aria-live="polite" aria-atomic="true">{mode==='paused'?(training?'Training paused':'Real play · Paused'):(simulate?'Training':'GPS')+' · '+quality}</div>
       {mapError ? <p role="alert">{mapError}</p> : mapStatus && <p>{mapStatus}</p>}
       <p role="status">{status}</p>
       {retained !== undefined && <LastFix time={retained} />}
       {!saved && <p>Progress could not be saved on this device.</p>}
       </div>
       <div className="location-actions">
+        <button className="home-link" onClick={()=>setHome(true)}>Home</button>
         {mode==='gps' && retry && <button onClick={()=>restart.current?.()}>Try again</button>}
         {mode!=='gps' && <button onClick={()=>chooseMode('gps')}>Use my location</button>}
-        {mode==='gps' && <button onClick={()=>chooseMode('simulated')}>{retry?'Use simulator':'Simulate'}</button>}
+        {mode==='gps' && <button onClick={()=>chooseMode('simulated')}>{retry?'Try Training':'Training'}</button>}
         <Intro first={first} saved={saved} online={!!server} choose={chooseMode}/>
       </div>
       <div className="dock">
-      <Profile count={count} respect={model.journal.respect} award={model.award} reset={async() => {
+      <Profile p={stats} training={training} award={model.award} reset={async() => {
           const scope=repository.favours?'Your anonymous account, reports, blocks, points and IOUs will be deleted. Shared Favours and their IOUs disappear for both people. The other person keeps earned points.':'Only local data can be removed in this build.'
-          if (!window.confirm('Delete all device progress and quests? '+scope+' This cannot be undone.')) return
-          try {await model.remote.erase()} catch(e) {
+          if (!window.confirm('Delete real and Training progress and all quests? '+scope+' This cannot be undone.')) return
+          try {await real.remote.erase()} catch(e) {
             window.alert(e instanceof Error?e.message:'Deletion failed. Retry when online.')
             return
           }
           chooseMode('paused')
           setStatus('Exploration paused.')
           tracking.current = {}
-          cells.clear()
-          setCount(0)
+          initial.cells.clear()
+          practice.cells.clear()
           scene.current?.fog?.reveal([])
-          model.dispatch({kind:'reset'})
+          setPrevious(undefined)
+          real.dispatch({kind:'reset'})
+          practiceModel.dispatch({kind:'reset'})
+          try { clearProgress(localStorage) } catch {setSaved(false)}
         }}/>
       <button className="start" onClick={()=>chooseMode(mode==='paused'?'simulated':'paused')}>
-        <Icon name={mode==='paused'?'play':'pause'}/>{mode==='paused'?'Simulate':'Pause'}
+        <Icon name={mode==='paused'?'play':'pause'}/>{mode==='paused'?'Training':'Pause'}
       </button>
-        <Missions model={model} scene={scene} ready={!mapStatus && !mapError}/>
+        <Missions key={String(training)} onPick={()=>setHome(false)} model={model} scene={scene} ready={!mapStatus && !mapError}/>
       </div>
     </div>
+    <Promotion key={String(training)} stats={stats} training={training}/>
   </main>
 }
 
