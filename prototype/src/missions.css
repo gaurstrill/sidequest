@@ -1,0 +1,105 @@
+.missions, .mission-launch, .award, .pick, .visit-pin {
+  font: 15px/1.4 system-ui, sans-serif; color: var(--paperText);
+}
+.mission-launch, .pick, .award {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: max(54px, env(safe-area-inset-bottom));
+  width: min(350px, calc(100% - 32px)); box-sizing: border-box;
+}
+.mission-launch button, .pick, .award { box-shadow: 0 3px 18px var(--pinShadow); }
+.pick, .mission-launch div, .award {
+  padding: 12px 16px; border-radius: 14px; background: var(--paper); font-size: 14px;
+}
+.mission-launch div { margin-bottom: 6px; }
+.pick, .missions header, .missions nav, .missions footer, .missions .starter {
+  display: flex; gap: 10px; align-items: center; justify-content: space-between;
+}
+.pick button, .missions .quiet { width: auto; min-width: 70px; }
+main:has(.pick) section { display: none; }
+.missions {
+  box-sizing: border-box; background: var(--paper); border: 0; border-radius: 24px 24px 0 0;
+  margin: auto auto 0; padding: 18px 20px max(18px,env(safe-area-inset-bottom));
+  width: min(100%, 470px); max-width: 100%; max-height: 84dvh; overflow-y: auto;
+  overscroll-behavior: contain; box-shadow: 0 -8px 36px var(--sheetShadow);
+}
+.missions::backdrop { background: var(--sheetOverlay); }
+.missions h2, .missions h3 { margin: 4px 0; line-height: 1.25; overflow-wrap: anywhere; }
+.missions h3 { font-size: 17px; }
+.missions button, .missions footer label { min-height: 44px; }
+.missions .quiet, .missions [aria-pressed=false], .missions .starter { background:var(--quiet); color:var(--quietText); }
+.missions .starter { text-align:left; margin: 8px 0; }
+.starter span { font-size: 13px; color: var(--starter); }
+.missions nav { margin: 15px 0; }
+.missions article { padding: 14px 0 8px; border-top: 1px solid var(--separator); }
+.missions footer { margin-top: 6px; }
+.missions footer label { display:flex; align-items:center; gap:8px; }
+.missions footer button { margin-left:auto; background: transparent; color:var(--remove); }
+.missions input, .missions progress { accent-color:var(--button); }
+.missions input[type=checkbox] { width:22px; height:22px; }
+.missions progress { display:block; width:100%; height:10px; }
+.missions .create { background:var(--paper); padding:12px 0; position:sticky; bottom:-1px; }
+.missions form label { display:block; margin:14px 0; font-weight:600; }
+.missions form input, .missions select {
+  box-sizing:border-box; display:block; width:100%; min-width:0; min-height:46px; margin-top:6px;
+  border:1px solid var(--field); background:var(--white); color:inherit; padding:10px; border-radius:10px; font:16px system-ui;
+}
+.missions small { display:block; color:var(--detail); font-size:13px; margin:5px 0; }
+.award { top:18px; bottom:auto; text-align:center; font-weight:700; background:var(--award); z-index:5; pointer-events:none; }
+.visit-pin {
+  background:var(--visit); padding:6px 10px; border-radius:10px; box-shadow:0 2px 8px var(--pinShadow);
+  max-width:170px; font-size:12px; font-weight:700; overflow-wrap:anywhere; pointer-events:none;
+}
+.visit-pin::after { content:''; position:absolute; left:50%; bottom:-6px; transform:translateX(-50%); border:7px solid transparent; border-bottom:0; border-top-color:var(--visit); }
+@media (max-width: 480px) {
+  main section { max-height: 34dvh; padding: 12px; top: 8px; left: 8px; width:calc(100% - 94px); }
+  main section h1 { font-size:18px; }
+  main section summary { padding: 8px 0; }
+  main section button { min-height:44px; }
+  .mission-launch, .pick { bottom:64px; }
+}
+
+.quest-types .starter { min-height:86px; justify-content:flex-start; gap:14px; padding:14px; }
+.quest-types .starter b { font-size:18px; }
+.quest-types .starter svg { flex:none; color:var(--grass); }
+.quest-types .starter span { margin-left:auto; white-space:nowrap; }
+.quest-types .starter:disabled { cursor:default; }
+.quest-types .starter:disabled :is(span,svg) { color:var(--muted); }
+.quest-types .starter:not(:disabled) { box-shadow:inset 0 0 0 2px var(--grass); }
+.explore-choice h3 { margin-top:22px; }
+.explore-choice button { padding-inline:6px; }
+.explore-choice button:disabled { opacity:.65; }
+.quest-passed { position:fixed; inset:0; z-index:10; display:grid; place-items:center; pointer-events:none; }
+.quest-passed>div { padding:22px; text-align:center; border:1px solid var(--grass); border-radius:22px; background:var(--panel); color:var(--text); box-shadow:var(--shadow); }
+.quest-passed strong { display:block; font:italic 950 24px/1.3 system-ui; color:var(--grass); margin:6px 0; }
+.quest-passed span { display:block; }
+.quest-passed svg { color:var(--grass); width:34px; height:34px; }
+@media(prefers-reduced-motion:no-preference) {
+  .quest-passed>div { animation:pass-in .25s ease-out; }
+  @keyframes pass-in { from { opacity:0; transform:scale(.9); } }
+}
+
+.players,.quest-balance,.favour-actions { display:flex; align-items:center; gap:8px; margin:12px 0; }
+.players { font-size:14px; color:var(--muted); }
+.players button { width:26%; padding:8px 0; }
+.players button:first-child { margin-left:auto; }
+.quest-balance { flex-wrap:wrap; justify-content:space-between; font-size:14px; }
+.quest-balance b { color:var(--ice); }
+.quick-picks { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+.quick-picks button,.favour-actions button { padding:9px 6px; font-size:14px; }
+.favour-actions { flex-wrap:wrap; margin-bottom:0; }
+.favour-actions button { flex:1 1 auto; width:auto; }
+.favour-card { overflow-wrap:anywhere; }
+.promise { padding:10px 12px; border-radius:12px; background:var(--tile); margin:10px 0; }
+.promise b { color:var(--respect); }
+.favour-form input[type=datetime-local] { appearance:none; }
+.week { display:grid; grid-template-columns:repeat(7,1fr); gap:3px; margin-top:16px; }
+.week button { padding:0; font-size:12px; min-width:0; }
+.quick-picks label { min-width:0; }
+.missions input[type=time] { appearance:none; }
+.destination-field button { margin-bottom:5px; overflow-wrap:anywhere; }
+.missions article { overflow-wrap:anywhere; }
+.destination-field a { color:inherit; }
+.shared-panel { margin:12px 0; overflow-wrap:anywhere; }
+.shared-panel input { width:100%; box-sizing:border-box; min-height:44px; }
+.shared-panel summary { padding:12px 0; cursor:pointer; }
+.shared-panel .share { display:block; padding:13px; text-align:center; font-weight:750; background:var(--grass); color:var(--ink); border-radius:12px; text-decoration:none; }
+.shared-panel input[readonly] { border:1px solid var(--edge); border-radius:10px; padding:8px; background:var(--panel); color:var(--text); }

@@ -1,4 +1,4 @@
-export const grid = { resolution: 10, xpPerHex: 1 } as const
+export const grid = { resolution: 10 } as const
 
 export const movement = { gapMs: 10_000, gapMetres: 300, snapMetres: 500, glideMs: 800 }
 export const fog = {
