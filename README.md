@@ -16,7 +16,7 @@ Open the localhost URL Vite prints, normally [http://localhost:5173](http://loca
 
 ## Try it in a few minutes
 
-1. Deny location permission if you prefer. Open **Simulator**, enable **Simulate GPS**, leave **You** selected and choose 10 m accuracy. Tap the map or click **Send reading**. Hold an arrow key to move. Choose walking or driving speed.
+1. Choose **Try the simulator** on the intro screen. Open **Simulator**, leave **You** selected and choose 10 m accuracy. Tap the map or click **Send reading**. Hold an arrow key to move. Choose walking or driving speed.
 2. In **Quests → New quest → Explore**, select three hexes. Visit three new areas. Each new hex clears permanently and earns 1 XP. At 135 m accuracy the marker is approximate and earns nothing. Switch back to 10 m to continue.
 3. In **Quests → New quest → Favour**, select a request, pick a nearby point on the map and send. In **Playing as**, switch to **Alex** and accept. To test the arrival notice, close Quests, choose Alex in the GPS simulator and tap inside the highlighted hex. Return to Quests and select Alex again.
 4. As Alex, mark delivered. Switch to You and confirm. Switch back to Alex and open **IOUs**. Check the 10 Connection Points and mark the IOU redeemed. Both players are simulated on this device.
@@ -37,7 +37,9 @@ The build runs strict TypeScript checks and writes static files to `prototype/di
 
 ## Preview the Pages build
 
-After building, run `npm run preview --prefix prototype` and open [the demo](http://localhost:4173/sidequest/). Simulation is already on. Tap the map or use the arrow keys. The You/Alex switch is in Quests. The demo ignores integration keys and never requests GPS.
+After building, run `npm run preview --prefix prototype` and open [the demo](http://localhost:4173/sidequest/). Choose **Use my location** to request GPS or **Try the simulator** to play without permission. If location is blocked, allow Location in your browser’s site settings and select **Try again**, or choose **Use simulator**. The You/Alex switch is in Quests. Reopen the intro with **How to play** and close it with Escape.
+
+The demo ignores integration keys. It resumes GPS only if you last chose GPS and the browser confirms an existing grant. Otherwise it starts in simulation. The browser stores the intro flag and mode preference separately from game progress. OpenFreeMap receives tile requests for the area on screen.
 
 The [Pages workflow](.github/workflows/pages.yml) runs only by manual dispatch. Select GitHub Actions as the repository's Pages source before the first deployment. Pull requests and pushes do not publish the site.
 

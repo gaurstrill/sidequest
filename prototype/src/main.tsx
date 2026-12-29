@@ -1,3 +1,5 @@
+import { Intro } from './Intro'
+import { canRestoreGps, introSeen, rememberMode, watchGps, type Mode, unavailable } from './locationMode'
 import { questLink } from './invites'
 import { connect } from './onlineFavours'
 import { useEffect, useRef, useState } from 'react'
@@ -31,7 +33,7 @@ const server=import.meta.env.SQ_PUBLIC
 const repository={...deviceQuests,favours:server?connect(server.url,server.key):undefined}
 
 if(server) window.addEventListener('hashchange',()=>{if(questLink(location.hash)) location.reload()})
-const unavailable = "Your device can't provide a location right now."
+const invitation=!!server && questLink(location.hash)
 
 function LastFix({ time }: { time: number }) {
   const [now, setNow] = useState(Date.now)
@@ -47,9 +49,11 @@ function App() {
   const [initial] = useState(()=>deviceQuests.load(Date.now()))
   const {cells}=initial
   const [count, setCount] = useState(cells.size)
-  const [active, setActive] = useState(import.meta.env.DEV && !(server && questLink(location.hash)))
-  const [simulate, setSimulate] = useState(import.meta.env.PROD)
-  const [status, setStatus] = useState(active?'Finding your location…':'Exploration paused.')
+  const [first] = useState(()=>!invitation && !introSeen())
+  const [mode,setMode]=useState<Mode>(invitation?'paused':'simulated')
+  const simulate=mode==='simulated'
+  const chosen=useRef(false)
+  const [status, setStatus] = useState('Exploration paused.')
   const [saved, setSaved] = useState(initial.saved)
   const model = useJournal(cells, setSaved, initial.journal, repository)
   const [hasFix, setHasFix] = useState(false)
@@ -59,6 +63,21 @@ function App() {
   const restart = useRef<(() => void) | null>(null)
   const speed = useRef(5)
   const alex=useRef(false)
+  function chooseMode(next:Mode) {
+    chosen.current=true
+    if(mode===next && next==='gps') restart.current?.()
+    if(mode!==next) alex.current=false
+    rememberMode(next)
+    setMode(next)
+  }
+  useEffect(()=>{
+    if(first || invitation) return
+    let cancelled=false
+    void canRestoreGps().then(granted=>{
+      if(granted && !cancelled && !chosen.current) setMode('gps')
+    })
+    return ()=>{ cancelled=true }
+  },[first])
   const simulatedAccuracy = useRef(10)
   const sample = useRef<(() => void) | null>(null)
   const tracking = useRef<Tracking>({})
@@ -119,7 +138,10 @@ function App() {
     setRetained(undefined)
     tracking.current = {}
     setHasFix(false)
-    if ((!active && !simulate) || !scene.current) return
+    if (mode==='paused' || !scene.current) {
+      setStatus('Exploration paused.')
+      return
+    }
     const view = scene.current
     const { map } = view
     let previous: Fix | undefined
@@ -241,34 +263,25 @@ function App() {
       }
     }
 
-    if (import.meta.env.PROD) return
-    let watch: number | undefined
+    let stop:(()=>void)|undefined
     const start = () => {
-      if (watch !== undefined) navigator.geolocation.clearWatch(watch)
+      stop?.()
       setRetry(false)
       setStatus('Finding your location…')
-      if (!navigator.geolocation) return fail(unavailable)
-      watch = navigator.geolocation.watchPosition(({ coords, timestamp }) => {
+      stop=watchGps(({ coords, timestamp }) => {
         move(coords.longitude, coords.latitude, coords.accuracy, timestamp)
-      }, error => {
-        if (error.code === 1) fail('Location is blocked. Allow it in your browser settings, then try again.')
-        else if (error.code === 3) fail('This is taking longer than usual. Still trying…')
-        else fail(unavailable)
-      }, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 })
+      },fail)
     }
     restart.current = start
     start()
     return () => {
       restart.current = null
-      if (watch !== undefined) navigator.geolocation.clearWatch(watch)
+      stop?.()
       marker.remove()
     }
-  }, [active, cells, simulate])
+  }, [mode, cells])
 
   const stats = profile(count, model.journal.respect)
-  const startLabel = import.meta.env.PROD
-    ? (simulate ? 'Pause' : 'Simulate')
-    : active ? 'Pause' : simulate ? 'Exit sim' : 'Resume'
   return <main>
     <div id="map" ref={container} aria-label="Exploration map" />
     {import.meta.env.DEV && import.meta.env.SQ_ROUTES && <Navigation feed={feed} speed={speed} scene={scene} planning={planning} ready={hasFix && !mapStatus && !mapError}/>}
@@ -285,12 +298,8 @@ function App() {
     <button className="locate" aria-label="Recentre" title="Recentre" disabled={!hasFix} onClick={() => player.current?.recentre()}><Icon name="locate"/></button>
     <div className="console">
       <details className="sim-tools"><summary>Simulator</summary><div className="dev">
-        <label><input type="checkbox" checked={simulate} onChange={event => {
-          setActive(import.meta.env.DEV)
-          if(!event.target.checked && import.meta.env.PROD) setStatus('Simulation paused.')
-          alex.current=false
-          setSimulate(event.target.checked)
-        }} /> Simulate GPS</label>
+        <label><input type="checkbox" checked={simulate}
+          onChange={event => chooseMode(event.target.checked?'simulated':'paused')} /> Simulate GPS</label>
         {simulate && <>
           <label>Simulate as <select defaultValue="You" onChange={e=>{
             alex.current=e.target.value==='Alex'
@@ -314,12 +323,17 @@ function App() {
       <div className="readout">
       {import.meta.env.DEV && !server && <p>Supabase off · Local You/Alex Favours</p>}
       {import.meta.env.DEV && !import.meta.env.SQ_ROUTES && <p>Navigation off · No routing key</p>}
-      <div className="mode">{simulate || import.meta.env.PROD ? 'Simulated' : 'GPS'} · {quality}</div>
+      <div className="mode" aria-live="polite" aria-atomic="true">{mode==='paused'?'Paused':(simulate?'Simulated':'GPS')+' · '+quality}</div>
       {mapError ? <p role="alert">{mapError}</p> : mapStatus && <p>{mapStatus}</p>}
       <p role="status">{status}</p>
       {retained !== undefined && <LastFix time={retained} />}
-      {retry && <button onClick={() => restart.current?.()}>Try again</button>}
       {!saved && <p>Progress could not be saved on this device.</p>}
+      </div>
+      <div className="location-actions">
+        {mode==='gps' && retry && <button onClick={()=>restart.current?.()}>Try again</button>}
+        {mode!=='gps' && <button onClick={()=>chooseMode('gps')}>Use my location</button>}
+        {mode==='gps' && <button onClick={()=>chooseMode('simulated')}>{retry?'Use simulator':'Simulate'}</button>}
+        <Intro first={first} saved={saved} online={!!server} choose={chooseMode}/>
       </div>
       <div className="dock">
       <Profile count={count} respect={model.journal.respect} award={model.award} reset={async() => {
@@ -329,8 +343,7 @@ function App() {
             window.alert(e instanceof Error?e.message:'Deletion failed. Retry when online.')
             return
           }
-          setActive(false)
-          setSimulate(false)
+          chooseMode('paused')
           setStatus('Exploration paused.')
           tracking.current = {}
           cells.clear()
@@ -338,17 +351,9 @@ function App() {
           scene.current?.fog?.reveal([])
           model.dispatch({kind:'reset'})
         }}/>
-      <button className="start" onClick={() => {
-        if (import.meta.env.PROD) {
-          alex.current=false
-          setSimulate(!simulate)
-          if(simulate) setStatus('Simulation paused.')
-          return
-        }
-        if (simulate) { setSimulate(false); return }
-        if (active) setStatus('Exploration paused.')
-        setActive(!active)
-      }}><Icon name={active || simulate ? 'pause' : 'play'}/>{startLabel}</button>
+      <button className="start" onClick={()=>chooseMode(mode==='paused'?'simulated':'paused')}>
+        <Icon name={mode==='paused'?'play':'pause'}/>{mode==='paused'?'Simulate':'Pause'}
+      </button>
         <Missions model={model} scene={scene} ready={!mapStatus && !mapError}/>
       </div>
     </div>
